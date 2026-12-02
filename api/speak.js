@@ -1,15 +1,15 @@
-// The Trivia Room: Mr. Paul's voice (Paul's clone) — ElevenLabs text-to-speech with word timing (for read-along).
+// The Trivia Room: the host voice (Chris Beck, an ElevenLabs library voice) — ElevenLabs text-to-speech with word timing.
 // For the youngest players (kid: true) the delivery is a little livelier.
 // Env (all optional except the key):
 //   ELEVENLABS_API_KEY    required for Paul's voice (without it the page uses the browser's voice)
-//   ELEVENLABS_VOICE_ID   which clone (default: Paul M "Natural, conversational")
+//   TRIVIA_VOICE_ID       optional: a different host voice (default: Chris Beck)
 //   ELEVENLABS_MODEL      eleven_v4 or eleven_multilingual_v2 (default)
 //   ELEVENLABS_STABILITY  0 to 1, lower = more lively (default 0.42)
 //   ELEVENLABS_SIMILARITY 0 to 1, how closely it copies the clone (default 0.85)
 //   ELEVENLABS_STYLE      0 to 1, expressiveness (v2 only; default 0.3)
 // GET requests are saved on Vercel's network, so a repeat answer plays instantly and costs no ElevenLabs credits.
 
-const DEFAULT_VOICE = "P5UCj2FDnKwXbWMj78sE";
+const DEFAULT_VOICE = "xB7ZTAdAjd7cI20IXiAL"; // Chris Beck (ElevenLabs library voice): the Trivia Room host
 const num = (v, d) => { const n = parseFloat(v); return isFinite(n) && n >= 0 && n <= 1 ? n : d; };
 const cache = new Map();
 
@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
   const isGet = req.method === "GET";
   if (!isGet && req.method !== "POST") return res.status(405).json({ error: "GET or POST only" });
   const key = process.env.ELEVENLABS_API_KEY;
-  const voice = process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE;
+  const voice = process.env.TRIVIA_VOICE_ID || DEFAULT_VOICE; // TRIVIA_VOICE_ID in Vercel can swap the host voice
   const model = process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2";
   if (!key) { res.setHeader("Cache-Control", "no-store"); return res.status(501).json({ error: "voice_off" }); }
 
