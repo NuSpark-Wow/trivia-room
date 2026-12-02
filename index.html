@@ -10,19 +10,29 @@
   try { LW.vid = localStorage.getItem("lw_vid") || ""; if (!LW.vid) { LW.vid = (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)); localStorage.setItem("lw_vid", LW.vid); } }
   catch (e) { LW.vid = "s" + Math.random().toString(36).slice(2, 12); }
   var okHost = /(^|\.)(nusparklearnwow|nusparkpublishing|nusparkmarketing)\.com$/;
+  // Ask the website page for the member pass. This tool can load before the page's own script is listening,
+  // so it keeps asking until the page answers (and asks again right before a request if it still has no answer).
+  var answered = false, waiters = [];
+  function askPass() { try { window.parent.postMessage({ type: "lw-pass-request" }, "*"); } catch (x) {} }
   var ready = new Promise(function (done) {
-    if (window.parent === window) return done();
+    if (window.parent === window) { answered = true; return done(); }
     var fin = false, end = function () { if (!fin) { fin = true; done(); } };
     window.addEventListener("message", function (e) {
       var d = e.data; if (!d || d.type !== "lw-pass") return;
       try { if (!okHost.test(new URL(e.origin).hostname)) return; } catch (x) { return; }
-      LW.pass = d.pass || null;
+      LW.pass = d.pass || null; answered = true;
       if (d.vid && /^[a-z0-9]{6,40}$/i.test(d.vid)) LW.vid = "w" + d.vid;
-      end();
+      end(); waiters.splice(0).forEach(function (w) { w(); });
     });
-    try { window.parent.postMessage({ type: "lw-pass-request" }, "*"); } catch (x) {}
-    setTimeout(end, 1500);
+    askPass();
+    [400, 1000, 2000, 3500, 6000, 10000].forEach(function (ms) { setTimeout(function () { if (!answered) askPass(); }, ms); });
+    setTimeout(end, 3000);
   });
+  function passReady() {
+    if (answered || window.parent === window) return Promise.resolve();
+    askPass();
+    return new Promise(function (done) { waiters.push(done); setTimeout(done, 2000); });
+  }
 
   var lastAct = 0;
   ["pointerdown", "keydown", "touchstart"].forEach(function (ev) { window.addEventListener(ev, function (e) { if (e.isTrusted) lastAct = Date.now(); }, true); });
@@ -81,7 +91,7 @@
     var u; try { u = new URL(url, location.href); } catch (e) { return of(input, init); }
     if (u.origin !== location.origin || u.pathname.indexOf("/api/") !== 0) return of(input, init);
     var act = Date.now() - lastAct < 30000;
-    return ready.then(function () {
+    return ready.then(passReady).then(function () {
       var o = {}; if (init) for (var k in init) o[k] = init[k];
       var hd = new Headers(o.headers || (typeof input !== "string" && input && input.headers) || undefined);
       if (LW.pass) hd.set("x-lw-pass", LW.pass);
@@ -344,11 +354,16 @@ b{font-weight:700;color:var(--gold2)}
 
     <div class="step" id="s2">
       <h2><span class="n">2</span>How do you want to play?</h2>
-      <p class="sub">Play by yourself against the clock, take on an AI player, or challenge a friend on this screen.</p>
+      <p class="sub">Play by yourself, take on an AI player, or challenge a friend on this screen.</p>
       <div class="grid3" id="modes"></div>
       <div class="names hide" id="names">
         <div><label for="n1">Player 1 name (buzz key: A)</label><input id="n1" maxlength="16" autocomplete="off"></div>
         <div><label for="n2">Player 2 name (buzz key: L)</label><input id="n2" maxlength="16" autocomplete="off"></div>
+      </div>
+      <div class="foes hide" id="soloWrap">
+        <p class="sub" style="margin:4px 0 10px">How do you want to play by yourself?</p>
+        <div class="grid2" id="soloStyles"></div>
+        <div class="tip hide" id="targetHow" style="margin:12px auto 0;max-width:none;text-align:left"></div>
       </div>
       <div class="foes hide" id="foesWrap">
         <p class="sub" style="margin:4px 0 10px">Pick your opponent:</p>
@@ -422,7 +437,7 @@ const AGES = {
     cats:[["🏛️","History"],["🗺️","Geography"],["⚾","Sports"],["🎵","Music"],["📺","Movies & TV"],["🔬","Science & Nature"],["📻","Pop Culture & Nostalgia"],["🎲","Anything Goes"]] }
 };
 const MODES = {
-  solo: { ic:"⏱️", label:"Play by Myself", text:"Just you against the clock. Beat the target score." },
+  solo: { ic:"⏱️", label:"Play by Myself", text:"Just you. Play for fun, or try to beat a target score." },
   ai:   { ic:"🤖", label:"Play Against AI", text:"Take on an AI player. You pick how good it is." },
   duo:  { ic:"👥", label:"Play Against a Friend", text:"Two players, one screen, two buzzers." }
 };
@@ -440,7 +455,7 @@ const QA_ICONS = ["❓","💡","🧠","🔎","⭐","🎯","📚","🔔"];
 const BANNER = [["❓","Trivia"],["🔔","Buzz in"],["💡","Clues"],["🏆","Champ"],["🧠","Think fast"],["⚡","Lightning"]];
 
 const S = { age:null, mode:null, foe:"regular", level:"medium", len:"quick", n1:"Player 1", n2:"Player 2",
-  topics:null, own:null, ownOn:false, own2:null, own2On:false, used:[], players:[], round:0, recap:[], pre:{}, paused:false, hintsLeft:{}, token:0, qtok:0 };
+  soloStyle:"fun", topics:null, own:null, ownOn:false, own2:null, own2On:false, used:[], players:[], round:0, recap:[], pre:{}, paused:false, hintsLeft:{}, token:0, qtok:0 };
 
 // ---------- helpers ----------
 let toastT;
@@ -455,6 +470,7 @@ async function post(url, body, ms){
   } finally { clearTimeout(tm); }
 }
 const ageInfo = () => AGES[S.age] || AGES.adult;
+const FUN = () => S.mode === "solo" && S.soloStyle === "fun"; // Just for Fun: no points, no clock
 const slug = s => String(s).toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 function confetti(){
   const box = $("confetti"); const cols = ["#ff4fa3","#2ee6c5","#60a5fa","#a78bfa","#ff9fcb","#4ade80"];
@@ -484,6 +500,11 @@ function paintSetup(){
   paintTopics();
   $("names").classList.toggle("hide", S.mode !== "duo");
   $("foesWrap").classList.toggle("hide", S.mode !== "ai");
+  $("soloWrap").classList.toggle("hide", S.mode !== "solo");
+  $("soloStyles").innerHTML = [["fun","🎈","Just for Fun","No points, no clock. Reveal the next clue whenever you're ready."],["target","🎯","Beat the Target","Clues on a timer, points for answering early, and a target score to beat."]]
+    .map(([k, ic, l, t]) => `<button class="opt ${S.soloStyle === k ? "on" : ""}" data-solo="${k}"><div class="ic">${ic}</div><b>${l}</b><span>${t}</span></button>`).join("");
+  $("targetHow").classList.toggle("hide", S.soloStyle !== "target");
+  $("targetHow").innerHTML = `<b>🎯 How the target works</b><br>Each clue shows for a few seconds, then an easier one appears. Answer on Clue 1 for <b>3 points</b>, Clue 2 for <b>2</b>, or Clue 3 for <b>1</b>. Three right in a row adds 2 bonus points, guessing the Mystery Theme adds 3, and every Lightning Round answer adds 1.<br>Your target for this game is <b>${target()} points</b> (it changes with difficulty and game length). Beat it to earn a rating: 🐣 Rookie, 🎩 Regular or 🏆 Champ.`;
 }
 $("setup").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -491,6 +512,7 @@ $("setup").addEventListener("click", e => {
   if (b.dataset.age) { if (S.age !== b.dataset.age) { S.topics = null; } S.age = b.dataset.age; }
   else if (b.dataset.mode) S.mode = b.dataset.mode;
   else if (b.dataset.foe) S.foe = b.dataset.foe;
+  else if (b.dataset.solo) S.soloStyle = b.dataset.solo;
   else if (b.dataset.level) S.level = b.dataset.level;
   else if (b.dataset.len) S.len = b.dataset.len;
   else return;
@@ -619,6 +641,7 @@ function makePlayers(){
   return p;
 }
 function paintScores(flashId){
+  if (FUN()) { const p = S.players[0]; $("scores").innerHTML = `<div class="sc p1 ${flashId ? "flash" : ""}"><div class="av">✅</div><div><div class="nm">Right answers</div><div class="pts">${p.right}</div>${p.streak >= 2 ? `<div class="streak">🔥 ${p.streak} in a row</div>` : ""}</div></div>`; return; }
   $("scores").innerHTML = S.players.map(p => `<div class="sc ${p.id} ${flashId === p.id ? "flash" : ""}"><div class="av">${p.ic}</div><div><div class="nm">${esc(p.name)}</div><div class="pts">${p.score}</div>${p.streak >= 2 ? `<div class="streak">🔥 ${p.streak} in a row</div>` : ""}</div></div>`).join("")
     + (S.mode === "solo" ? `<div class="sc"><div class="av">🎯</div><div><div class="nm">Target</div><div class="pts" style="color:var(--teal)">${target()}</div></div></div>` : "");
 }
@@ -631,6 +654,7 @@ function streakUpdate(winner){
   S.players.forEach(p => {
     if (p === winner) {
       p.streak++; p.right++;
+      if (FUN()) { if (p.streak === 3) setTimeout(() => toast("🔥 Three in a row! You're on fire!"), 600); else if (p.streak === 5) setTimeout(() => toast("🔥🔥 Five in a row!"), 600); return; }
       if (p.streak >= 3) { p.score += 2; p.streak = 0; setTimeout(() => toast(`🔥 ${p.name === "You" ? "Three in a row! +2 bonus" : p.name + ": three in a row! +2 bonus"}`), 600); }
     } else p.streak = 0;
   });
@@ -672,13 +696,13 @@ async function getRound(key, maker){
 async function startGame(){
   const tok = ++S.token; S.qtok++;
   stopVoice(); clearTimer(); setPaused(false);
-  S.players = makePlayers(); S.round = 0; S.recap = []; S.pre = {}; S.over = false;
+  S.players = makePlayers(); S.quick = null; S.round = 0; S.recap = []; S.pre = {}; S.over = false;
   $("setup").classList.add("hide"); $("game").classList.remove("hide"); document.body.classList.add("playing");
   $("hostFace").src = ageInfo().face; paintScores(); scrollTop();
   S.pre.r1 = fetchRound("warmup"); S.pre.light = fetchLightning();
   S.pre.r1.then(() => { if (tok === S.token) S.pre.r3 = fetchRound("mystery"); }).catch(() => {});
   try {
-    await roundIntro(1, "Warm-Up", "🌟", "Mixed categories to get you going. Clues show up one at a time: 3 points, then 2, then 1. Buzz in when you know it!", tok);
+    await roundIntro(1, "Warm-Up", "🌟", FUN() ? "Mixed topics to get you going. Read the clue. Know it? Tap I know it! Stuck? Tap Next clue for an easier one. No clock and no points, just fun." : "Mixed categories to get you going. Clues show up one at a time: 3 points, then 2, then 1. Buzz in when you know it!", tok);
     if (tok !== S.token) return;
     await playClueRound(1, await withLoading("Mr. Paul is writing your questions…", () => getRound("r1", () => fetchRound("warmup"))), tok);
     if (tok !== S.token) return;
@@ -689,14 +713,14 @@ async function startGame(){
     if (tok !== S.token) return;
     await playClueRound(2, await withLoading("Writing questions from your categories…", () => getRound("r2", () => fetchRound("pick", picks))), tok);
     if (tok !== S.token) return;
-    await roundIntro(3, "Mystery Theme", "🕵️", "Every answer this round shares a secret connection. Play the questions, then guess the theme for 3 bonus points.", tok);
+    await roundIntro(3, "Mystery Theme", "🕵️", FUN() ? "Every answer this round shares a secret connection. Play the questions, then see if you can guess the theme." : "Every answer this round shares a secret connection. Play the questions, then guess the theme for 3 bonus points.", tok);
     if (tok !== S.token) return;
     const r3 = await withLoading("Hiding a secret theme in your questions…", () => getRound("r3", () => fetchRound("mystery")));
     await playClueRound(3, r3, tok);
     if (tok !== S.token) return;
     if (r3 && r3.theme) await themeGuess(r3, tok);
     if (tok !== S.token) return;
-    await roundIntro(4, "Lightning Round", "⚡", "60 seconds. Quick multiple choice, 1 point each. No clues, just speed!", tok);
+    await roundIntro(4, FUN() ? "Quick Picks" : "Lightning Round", "⚡", FUN() ? "10 quick multiple-choice questions. No clock. Just pick!" : "60 seconds. Quick multiple choice, 1 point each. No clues, just speed!", tok);
     if (tok !== S.token) return;
     await lightningRound(await withLoading("Charging up the Lightning Round…", () => getRound("light", fetchLightning)), tok);
     if (tok !== S.token) return;
@@ -790,21 +814,25 @@ function playQuestion(q, tok){
         <div class="qcard">
           <div class="icons"><span>${icons[0]}</span><span>${icons[1]}</span><span>${icons[2]}</span></div>
           <div class="cat">${esc(q.category)}</div>
-          <div class="cluelab">Clue ${st.clue + 1} · ${pts()} point${pts() === 1 ? "" : "s"}</div>
+          <div class="cluelab">${FUN() ? `Clue ${st.clue + 1} of 3` : `Clue ${st.clue + 1} · ${pts()} point${pts() === 1 ? "" : "s"}`}</div>
           ${st.clue ? `<ul class="older">${q.clues.slice(0, st.clue).map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}
           <div class="clue" id="clueTxt">${esc(q.clues[st.clue])}</div>
-          <div class="ptchips">${[3,2,1].map((v, i) => `<span class="${i === st.clue ? "on" : i < st.clue ? "gone" : ""}">${v} pt${v > 1 ? "s" : ""}</span>`).join("")}</div>
-          <div class="timer"><i id="tbar"></i></div><div class="timerlab" id="tlab">${st.clue < 2 ? "Next clue in…" : "Last clue! Time left…"}</div>
+          ${FUN() ? "" : `<div class="ptchips">${[3,2,1].map((v, i) => `<span class="${i === st.clue ? "on" : i < st.clue ? "gone" : ""}">${v} pt${v > 1 ? "s" : ""}</span>`).join("")}</div>
+          <div class="timer"><i id="tbar"></i></div><div class="timerlab" id="tlab">${st.clue < 2 ? "Next clue in…" : "Last clue! Time left…"}</div>`}
         </div>
         <div class="buzzers ${two ? "two" : ""}" id="buzzers">
-          ${humans.map(p => `<button class="buzz ${p.id}${two ? "" : " solo"}" data-p="${p.id}">🔔 ${two ? esc(p.name) : "Buzz in"}<small>${two ? "or press " + p.key.toUpperCase() : "or press the space bar"}</small></button>`).join("")}
+          ${humans.map(p => `<button class="buzz ${p.id}${two ? "" : " solo"}" data-p="${p.id}">🔔 ${two ? esc(p.name) : FUN() ? "I know it!" : "Buzz in"}<small>${two ? "or press " + p.key.toUpperCase() : "or press the space bar"}</small></button>`).join("")}
         </div>
-        <div class="subrow">${S.players.filter(p => p.human).map(p => S.hintsLeft[p.id] > 0 ? `<button class="pill" data-hint="${p.id}">💡 Ask Mr. Paul${two ? " (" + esc(p.name) + ")" : ""}: 1 hint left</button>` : "").join("")}</div>
+        ${FUN() ? `<div class="subrow">${st.clue < 2 ? `<button class="pill" id="nextClue">➜ Next clue</button>` : `<button class="pill" id="showAns">👀 Show me the answer</button>`}${st.hintShown ? "" : `<button class="pill" data-hint="p1">💡 Ask Mr. Paul for a hint</button>`}</div>` : `<div class="subrow">${S.players.filter(p => p.human).map(p => S.hintsLeft[p.id] > 0 ? `<button class="pill" data-hint="${p.id}">💡 Ask Mr. Paul${two ? " (" + esc(p.name) + ")" : ""}: 1 hint left</button>` : "").join("")}</div>`}
         ${st.hintShown ? `<div class="hintbox">💡 <b>Mr. Paul's hint${S.mode === "duo" ? " for " + esc(st.hintShown) : ""}:</b> ${esc(q.hint)}</div>` : ""}
         ${ai ? `<div class="aibox" id="aiBox"><span class="face">${foe.ic}</span><span id="aiSay">${esc(foe.name)} is thinking…</span></div>` : ""}
         <div id="ansArea"></div>`;
       $("stage").querySelectorAll(".buzz").forEach(b => b.onclick = () => buzz(S.players.find(p => p.id === b.dataset.p)));
-      $("stage").querySelectorAll("[data-hint]").forEach(b => b.onclick = () => { if (S.hintsLeft[b.dataset.hint] < 1) return; S.hintsLeft[b.dataset.hint]--; st.hintShown = S.players.find(p => p.id === b.dataset.hint).name; paint(); startClueTimer(true); });
+      $("stage").querySelectorAll("[data-hint]").forEach(b => b.onclick = () => {
+        if (FUN()) { st.hintShown = "You"; paint(); return; }
+        if (S.hintsLeft[b.dataset.hint] < 1) return; S.hintsLeft[b.dataset.hint]--; st.hintShown = S.players.find(p => p.id === b.dataset.hint).name; paint(); startClueTimer(true); });
+      if ($("nextClue")) $("nextClue").onclick = () => { if (st.locked || st.done) return; st.clue = Math.min(2, st.clue + 1); paint(); };
+      if ($("showAns")) $("showAns").onclick = () => { if (st.locked || st.done) return; finish(null, "reveal"); };
       if (S.paused) setPaused(true, true);
     }
 
@@ -882,6 +910,12 @@ function playQuestion(q, tok){
         const ok = guess ? await checkAnswer(q, guess) : false;
         if (!alive()) return;
         if (ok) { finish(p, isSteal ? "steal" : "right", guess); return; }
+        if (FUN()) {
+          p.streak = 0; paintScores();
+          if (st.clue < 2) { toast("Not quite! Here's another clue."); st.clue++; st.locked = false; paint(); return; }
+          if (guess) toast("Not quite!");
+          finish(null, "miss", guess); return;
+        }
         st.out.add(p.id); p.streak = 0;
         toast(guess ? `❌ "${guess}" isn't it.` : "⏰ Time's up!");
         // who can steal?
@@ -898,19 +932,20 @@ function playQuestion(q, tok){
       };
       if (kidMC) $("ansArea").querySelectorAll(".mcb").forEach(b => b.onclick = () => submit(b.dataset.o));
       else { const inp = $("ansIn"); inp.focus({ preventScroll:true }); inp.onkeydown = e => { if (e.key === "Enter") submit(inp.value); }; $("ansGo").onclick = () => submit(inp.value); }
-      runTimer(kidMC ? 25 : 20, (f, s) => { const t = $("ansTime"); if (t) t.textContent = `⏱️ ${s} seconds to answer`; }, () => submit(kidMC ? "" : ($("ansIn") || {}).value));
+      if (!FUN()) runTimer(kidMC ? 25 : 20, (f, s) => { const t = $("ansTime"); if (t) t.textContent = `⏱️ ${s} seconds to answer`; }, () => submit(kidMC ? "" : ($("ansIn") || {}).value));
     }
 
     // show the answer, the picture and the Wow fact
     function finish(winner, how, guess){
       if (st.done) return; st.done = true; clearTimer();
       const value = pts();
-      if (winner) award(winner, value);
+      if (winner && !FUN()) award(winner, value);
       streakUpdate(winner);
-      S.recap.push({ round:S.round, answer:q.answer, clues:q.clues, fact:q.fact, who: winner ? winner.name : null, pts: winner ? value : 0 });
+      S.recap.push({ round:S.round, answer:q.answer, clues:q.clues, fact:q.fact, who: winner ? winner.name : null, pts: winner && !FUN() ? value : 0 });
       const youWon = winner && winner.human;
       let verdict, cls;
-      if (!winner) { verdict = how === "time" ? "⏰ Time's up! Nobody buzzed. The answer was:" : "Nobody got it. The answer was:"; cls = "w"; }
+      if (FUN()) { verdict = winner ? pick(["✅ You got it!", "✅ Nailed it!", "✅ Yes! That's it!"]) + (st.clue === 0 ? " On the very first clue!" : "") : "Here's the answer:"; cls = winner ? "r" : "w"; }
+      else if (!winner) { verdict = how === "time" ? "⏰ Time's up! Nobody buzzed. The answer was:" : "Nobody got it. The answer was:"; cls = "w"; }
       else if (winner.human) { verdict = `✅ ${winner.name === "You" ? "You got it" : winner.name + " got it"}${how === "steal" ? " on a steal" : ""}! +${value} point${value === 1 ? "" : "s"}`; cls = "r"; }
       else { verdict = `${foe.ic} ${foe.name} got it${how === "aisteal" ? " on a steal" : ""}. +${value} point${value === 1 ? "" : "s"}. ${pick(foe.lines.win)}`; cls = "w"; }
       if (youWon && value === 3) setTimeout(confetti, 200);
@@ -940,7 +975,7 @@ function playQuestion(q, tok){
       if (p) { e.preventDefault(); buzz(p); }
     };
     document.addEventListener("keydown", onKey);
-    paint(); startClueTimer(false); scrollTop();
+    paint(); if (!FUN()) startClueTimer(false); scrollTop();
   });
 }
 
@@ -984,8 +1019,8 @@ async function themeGuess(data, tok){
     });
     let ok = false;
     if (guess) { loadingPanel("Mr. Paul is checking your theme…"); try { ok = !!(await post("/api/trivia", { part:"theme", theme:data.theme, aliases:data.theme_aliases, answers, guess }, 12000)).correct; } catch(e){ ok = norm(guess) === norm(data.theme); } }
-    if (ok) award(p, 3);
-    results.push(`${p.name === "You" ? "You" : esc(p.name)}: ${guess ? `"${esc(guess)}"` : "no guess"} ${ok ? "✅ +3" : "❌"}`);
+    if (ok && !FUN()) award(p, 3);
+    results.push(`${p.name === "You" ? "You" : esc(p.name)}: ${guess ? `"${esc(guess)}"` : "no guess"} ${ok ? (FUN() ? "✅ You got it!" : "✅ +3") : "❌"}`);
   }
   if (ai) { const ok = Math.random() < FOES[S.foe].theme; if (ok) award(ai, 3); results.push(`${esc(ai.name)}: ${ok ? `"${esc(data.theme)}" ✅ +3` : "no idea ❌"}`); }
   await new Promise(resolve => {
@@ -1007,14 +1042,14 @@ async function lightningRound(data, tok){
       await new Promise(r => { $("stage").innerHTML = `<div class="panel"><div class="bigic">⚡</div><h2>${esc(p.name)}, you're up!</h2><p>${h ? "Hand the screen over. " : ""}You get 60 seconds. Ready?</p><div style="margin-top:14px"><button class="go big" id="lgo">Start my 60 seconds</button></div></div>`; $("lgo").onclick = r; });
     }
     let got = 0, seen = 0, ended = false;
-    const mine = pool.splice(0, Math.ceil(pool.length / (humans.length - h)));
+    const mine = FUN() ? pool.splice(0, 10) : pool.splice(0, Math.ceil(pool.length / (humans.length - h)));
     await new Promise(resolve => {
       let idx = 0, left = 60;
       const show = () => {
         if (ended) return;
         if (idx >= mine.length) { end(); return; }
         const q = mine[idx];
-        $("stage").innerHTML = `<div class="panel"><div class="lgrid"><span class="roundtag">⚡ ${esc(p.name === "You" ? "Lightning" : p.name)}</span><span class="lclock" id="lclock">${left}s</span><span class="bung" style="color:var(--right)">✓ ${got}</span></div>
+        $("stage").innerHTML = `<div class="panel"><div class="lgrid"><span class="roundtag">⚡ ${esc(FUN() ? "Quick Picks" : p.name === "You" ? "Lightning" : p.name)}</span><span class="lclock" id="lclock">${FUN() ? (idx + 1) + " of " + mine.length : left + "s"}</span><span class="bung" style="color:var(--right)">✓ ${got}</span></div>
           <div class="qcard" style="text-align:center"><div class="lq">${esc(q.q)}</div><div class="mc">${q.options.map((o, i) => `<button class="mcb" data-i="${i}">${esc(o)}</button>`).join("")}</div></div></div>`;
         $("stage").querySelectorAll(".mcb").forEach(b => b.onclick = async () => {
           if (ended || S.paused) return;
@@ -1025,15 +1060,15 @@ async function lightningRound(data, tok){
         });
       };
       const end = () => { if (ended) return; ended = true; clearTimer(); resolve(); };
-      runTimer(60, (f, s) => { left = s; const c = $("lclock"); if (c) c.textContent = s + "s"; }, end);
+      if (!FUN()) runTimer(60, (f, s) => { left = s; const c = $("lclock"); if (c) c.textContent = s + "s"; }, end);
       say("Go!", true); show();
     });
-    award(p, got);
-    lines.push(`${p.name === "You" ? "You" : esc(p.name)}: ${got} right`);
+    if (FUN()) { S.quick = { got, of: mine.length }; lines.push(`You got ${got} of ${mine.length} right!`); }
+    else { award(p, got); lines.push(`${p.name === "You" ? "You" : esc(p.name)}: ${got} right`); }
   }
   if (ai) { const f = FOES[S.foe]; const got = Math.round(rnd(f.light[0], f.light[1]) * (S.level === "hard" ? .85 : S.level === "easy" ? 1.1 : 1)); award(ai, got); lines.push(`${esc(ai.name)}: ${got} right`); }
   await new Promise(resolve => {
-    $("stage").innerHTML = `<div class="panel"><div class="bigic">⚡</div><h2>Lightning results</h2><p>${lines.join("<br>")}</p><div style="margin-top:14px"><button class="go" id="lnext">See final scores ➜</button></div></div>`;
+    $("stage").innerHTML = `<div class="panel"><div class="bigic">⚡</div><h2>${FUN() ? "Quick Picks results" : "Lightning results"}</h2><p>${lines.join("<br>")}</p><div style="margin-top:14px"><button class="go" id="lnext">${FUN() ? "See how you did ➜" : "See final scores ➜"}</button></div></div>`;
     $("lnext").onclick = resolve;
   });
 }
@@ -1041,10 +1076,15 @@ async function lightningRound(data, tok){
 // ---------- final scores, recap, and Ask Mr. Paul ----------
 function finalScreen(early){
   S.over = true; clearTimer();
-  $("roundTag").textContent = "Final scores"; $("qCount").textContent = "";
+  $("roundTag").textContent = FUN() ? "How you did" : "Final scores"; $("qCount").textContent = "";
   const sorted = S.players.slice().sort((a, b) => b.score - a.score);
   let head, sub = "";
-  if (S.mode === "solo") {
+  if (FUN()) {
+    const p = S.players[0], n = S.recap.length;
+    head = `You got ${p.right} right!`;
+    sub = `That's ${p.right} of ${n} clue questions${S.quick ? `, plus ${S.quick.got} of ${S.quick.of} Quick Picks` : ""}. ${pick(["Great game!", "Nice work!", "That was fun!"])}`;
+    confetti();
+  } else if (S.mode === "solo") {
     const p = S.players[0], t = target();
     const rating = p.score >= Math.round(t * 1.25) ? "🏆 Champ" : p.score >= t ? "🎩 Regular" : "🐣 Rookie";
     head = `${p.score} points`; sub = `Target: ${t}. ${p.score >= t ? "You beat the target!" : "So close. Try again and beat it!"} Your rating: <b>${rating}</b>`;
@@ -1054,7 +1094,7 @@ function finalScreen(early){
     head = tie ? "It's a tie!" : `${esc(sorted[0].name === "You" ? "You win" : sorted[0].name + " wins")}!`;
     if (!tie && sorted[0].human) confetti();
   }
-  const recap = S.recap.map((r, i) => `<details><summary>${i + 1}. ${esc(r.answer)} ${r.who ? `<span style="color:var(--dim);font-weight:400">· ${esc(r.who)} +${r.pts}</span>` : ""}</summary><div class="rf">${r.clues.map(c => "• " + esc(c)).join("<br>")}<br><br>✨ ${r.fact}</div></details>`).join("");
+  const recap = S.recap.map((r, i) => `<details><summary>${i + 1}. ${esc(r.answer)} ${r.who ? `<span style="color:var(--dim);font-weight:400">· ${FUN() ? "✅" : esc(r.who) + " +" + r.pts}</span>` : ""}</summary><div class="rf">${r.clues.map(c => "• " + esc(c)).join("<br>")}<br><br>✨ ${r.fact}</div></details>`).join("");
   $("stage").innerHTML = `<div class="panel final"><div class="bigic">🏁</div><div class="big">${head}</div>${sub ? `<p>${sub}</p>` : ""}${early ? `<p style="font-size:14px">Game ended early.</p>` : ""}
     ${S.mode !== "solo" ? `<div class="podium">${sorted.map((p, i) => `<div class="pod ${i === 0 && sorted[0].score !== (sorted[1] || {}).score ? "win" : ""}"><div style="font-size:30px">${p.ic}</div><div>${esc(p.name)}</div><div class="pts" style="color:${p.id === "p2" ? "var(--p2)" : p.id === "ai" ? "var(--ai)" : "var(--p1)"}">${p.score}</div></div>`).join("")}</div>` : ""}
     <div class="subrow" style="margin-top:14px"><button class="go" id="againBtn">↺ Play again</button><button class="pill" id="changeBtn">⚙️ Change settings</button><button class="pill" id="copyBtn">📋 Copy recap</button></div>
@@ -1065,7 +1105,7 @@ function finalScreen(early){
       <p style="margin:6px 0 0;color:var(--dim);font-size:13px">For example: Why is it called that? How was it discovered?</p>
       <div id="askOut"></div></div>` : ""}
   </div>`;
-  say(S.mode === "solo" ? `That's the game! You scored ${S.players[0].score} points.` : `That's the game! ${String(head).replace(/<[^>]+>/g, "")}`, true);
+  say(FUN() ? `That's the game! You got ${S.players[0].right} right. Great job!` : S.mode === "solo" ? `That's the game! You scored ${S.players[0].score} points.` : `That's the game! ${String(head).replace(/<[^>]+>/g, "")}`, true);
   $("againBtn").onclick = () => startGame();
   $("changeBtn").onclick = () => backToStart();
   $("copyBtn").onclick = () => {
