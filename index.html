@@ -1,0 +1,1134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- LearnWow member pass (do not remove): gets the member pass from nusparklearnwow.com and shows the Join screen when a visitor runs out of tries -->
+<script>
+(function () {
+  if (window.__lwgate) return; window.__lwgate = 1;
+  var JOIN = "https://nusparklearnwow.com/join/", LOGIN = "https://nusparklearnwow.com/membership-login/";
+  var LW = { pass: null, vid: "" };
+  try { LW.vid = localStorage.getItem("lw_vid") || ""; if (!LW.vid) { LW.vid = (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)); localStorage.setItem("lw_vid", LW.vid); } }
+  catch (e) { LW.vid = "s" + Math.random().toString(36).slice(2, 12); }
+  var okHost = /(^|\.)(nusparklearnwow|nusparkpublishing|nusparkmarketing)\.com$/;
+  var ready = new Promise(function (done) {
+    if (window.parent === window) return done();
+    var fin = false, end = function () { if (!fin) { fin = true; done(); } };
+    window.addEventListener("message", function (e) {
+      var d = e.data; if (!d || d.type !== "lw-pass") return;
+      try { if (!okHost.test(new URL(e.origin).hostname)) return; } catch (x) { return; }
+      LW.pass = d.pass || null;
+      if (d.vid && /^[a-z0-9]{6,40}$/i.test(d.vid)) LW.vid = "w" + d.vid;
+      end();
+    });
+    try { window.parent.postMessage({ type: "lw-pass-request" }, "*"); } catch (x) {}
+    setTimeout(end, 1500);
+  });
+
+  var lastAct = 0;
+  ["pointerdown", "keydown", "touchstart"].forEach(function (ev) { window.addEventListener(ev, function (e) { if (e.isTrusted) lastAct = Date.now(); }, true); });
+
+  var shown = false;
+  function show(j) {
+    if (shown) return; shown = true;
+    var reason = j && j.lwgate;
+    var title = reason === "budget" ? "You've reached this month's limit" : reason === "preview" ? "This is a members feature" : "You've used your tries";
+    var text = reason === "budget"
+      ? "Your membership has hit its monthly usage limit. It resets at the start of next month. Questions? Contact us at nusparklearnwow.com/support."
+      : "Join LearnWow to unlock all 40+ experiences. 7-day trial, then $29.99/month. Cancel anytime.";
+    var box = document.createElement("div");
+    box.setAttribute("style", "position:fixed;inset:0;z-index:2147483647;background:rgba(10,25,60,.72);display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif");
+    var btn = "display:inline-block;margin:6px;padding:14px 28px;border-radius:40px;font-weight:800;font-size:17px;text-decoration:none;";
+    box.innerHTML =
+      '<div style="background:#123166;color:#fff;max-width:440px;width:100%;border-radius:22px;padding:30px 26px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)">' +
+      '<div style="font-size:40px;line-height:1;color:#F2B33D">&#10022;</div>' +
+      '<div style="font-size:24px;font-weight:800;margin:10px 0 8px">' + title + '</div>' +
+      '<div style="font-size:16px;line-height:1.5;opacity:.92;margin-bottom:18px">' + text + '</div>' +
+      (reason === "budget" ? "" : '<a target="_top" href="' + JOIN + '" style="' + btn + 'background:#F2B33D;color:#123166">Join Now</a>') +
+      '<a target="_top" href="' + LOGIN + '" style="' + btn + 'background:transparent;color:#fff;border:2px solid rgba(255,255,255,.6)">Member Log In</a>' +
+      '<div><button type="button" style="margin-top:10px;background:none;border:0;color:#cfd8ef;font-size:14px;cursor:pointer;text-decoration:underline">Keep looking around</button></div>' +
+      "</div>";
+    box.querySelector("button").onclick = function () { box.remove(); shown = false; };
+    (document.body || document.documentElement).appendChild(box);
+  }
+
+  // Tries left: a small note for visitors ("3 of 8 tries left"), plus a friendly heads-up on the last one.
+  var nudged = false;
+  function tries(left, total) {
+    if (!(left >= 0)) return;
+    var el = document.getElementById("lwTries");
+    if (!el) {
+      el = document.createElement("div"); el.id = "lwTries";
+      el.setAttribute("style", "position:fixed;left:12px;bottom:12px;z-index:2147483646;background:#123166;color:#fff;border:2px solid #F2B33D;border-radius:999px;padding:7px 12px 7px 14px;font:600 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3);display:flex;gap:8px;align-items:center");
+      (document.body || document.documentElement).appendChild(el);
+    }
+    el.innerHTML = '<span>&#10022; ' + left + (total ? ' of ' + total : '') + ' tr' + (left === 1 ? 'y' : 'ies') + ' left</span><a target="_top" href="' + JOIN + '" style="color:#F2B33D;font-weight:800;text-decoration:none">Join</a><button type="button" aria-label="Hide" style="background:none;border:0;color:#cfd8ef;font-size:15px;cursor:pointer;padding:0 0 0 2px">&times;</button>';
+    el.querySelector("button").onclick = function () { el.remove(); };
+    if (left === 1 && !nudged) {
+      nudged = true;
+      var n = document.createElement("div");
+      n.setAttribute("style", "position:fixed;left:12px;bottom:58px;z-index:2147483646;max-width:300px;background:#fff;color:#123166;border-radius:14px;padding:12px 14px;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.3);border-top:4px solid #F2B33D");
+      n.innerHTML = '<b>One try left!</b><br>Members get every one of the 40+ experiences, with no limits. Start with a 7-day trial and cancel anytime.<div style="margin-top:8px"><a target="_top" href="' + JOIN + '" style="background:#F2B33D;color:#123166;font-weight:800;padding:7px 14px;border-radius:999px;text-decoration:none">See membership</a> <button type="button" style="background:none;border:0;color:#123166;text-decoration:underline;cursor:pointer;font-size:13px">Got it</button></div>';
+      n.querySelector("button").onclick = function () { n.remove(); };
+      (document.body || document.documentElement).appendChild(n);
+      setTimeout(function () { if (n.parentNode) n.remove(); }, 15000);
+    }
+  }
+
+  var of = window.fetch && window.fetch.bind(window);
+  if (!of) return;
+  window.fetch = function (input, init) {
+    var url = typeof input === "string" ? input : (input && input.url) || String(input || "");
+    var u; try { u = new URL(url, location.href); } catch (e) { return of(input, init); }
+    if (u.origin !== location.origin || u.pathname.indexOf("/api/") !== 0) return of(input, init);
+    var act = Date.now() - lastAct < 30000;
+    return ready.then(function () {
+      var o = {}; if (init) for (var k in init) o[k] = init[k];
+      var hd = new Headers(o.headers || (typeof input !== "string" && input && input.headers) || undefined);
+      if (LW.pass) hd.set("x-lw-pass", LW.pass);
+      hd.set("x-lw-vid", LW.vid);
+      if (act) hd.set("x-lw-act", "1");
+      o.headers = hd;
+      return of(input, o);
+    }).then(function (r) {
+      if (r.status === 402) r.clone().json().then(function (j) { if (j && j.lwgate) show(j); }).catch(function () {});
+      try { var tl = r.headers.get("x-lw-left"); if (tl !== null && r.status !== 402) tries(parseInt(tl, 10), parseInt(r.headers.get("x-lw-total") || "0", 10)); } catch (e) {}
+      return r;
+    });
+  };
+})();
+</script>
+
+<meta charset="utf-8">
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Trivia Room</title>
+<meta name="description" content="Clue-by-clue trivia with Mr. Paul. Play solo, against a friend, or against the computer. Ages 5 and up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Fredoka:wght@400;500;600;700&family=Playfair+Display:ital,wght@1,600;1,700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#073a2d; --bg2:#0b4636; --card:#0f5240; --card2:#15654f; --line:rgba(255,255,255,.13);
+  --text:#fff8ea; --soft:#cfe3d6; --dim:#93b5a3; --gold:#ff4fa3; --gold2:#ff9fcb; --brass:#b8136b;
+  --right:#4ade80; --wrong:#ff7b7b; --teal:#2ee6c5; --p1:#60a5fa; --p2:#a78bfa; --ai:#2ee6c5; --radius:18px;
+  --q:"Playfair Display",Georgia,serif; --big:Bungee,Fredoka,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:Fredoka,system-ui,sans-serif;font-size:17px}
+body{background:radial-gradient(ellipse at 50% -10%,#137257 0,transparent 60%),var(--bg)}
+button{font-family:inherit;cursor:pointer;color:inherit}
+button:disabled{opacity:.45;cursor:default}
+b{font-weight:700;color:var(--gold2)}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 14px 26px}
+.hide{display:none!important}
+.bung{font-family:var(--big);font-weight:400;letter-spacing:.02em}
+
+/* header + banner */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:50px;height:50px;border-radius:14px;background:linear-gradient(145deg,#ff4fa3,#2ee6c5);display:flex;align-items:center;justify-content:center;font:28px var(--big);color:#fff;transform:rotate(-6deg);box-shadow:0 6px 18px rgba(255,79,163,.3)}
+.brand h1{margin:0;font:30px var(--big);line-height:1;color:var(--gold2)}
+.brand p{margin:4px 0 0;color:var(--soft);font-size:15px}
+.banner{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}
+.bt{position:relative;aspect-ratio:4/3;border-radius:14px;overflow:hidden;border:2px solid rgba(255,79,163,.35);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px}
+.bt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bt .e{font-size:clamp(24px,4vw,40px);line-height:1}
+.bt .l{font:clamp(9px,1.2vw,12px) var(--big);color:#0a261d;background:rgba(255,248,234,.85);padding:2px 7px;border-radius:999px}
+.bt:nth-child(1){background:linear-gradient(150deg,#ff4fa3,#be185d)}.bt:nth-child(2){background:linear-gradient(150deg,#5eead4,#2563eb)}
+.bt:nth-child(3){background:linear-gradient(150deg,#f472b6,#9333ea)}.bt:nth-child(4){background:linear-gradient(150deg,#4ade80,#0f766e)}
+.bt:nth-child(5){background:linear-gradient(150deg,#2ee6c5,#0f766e)}.bt:nth-child(6){background:linear-gradient(150deg,#93c5fd,#4338ca)}
+
+/* setup */
+.step{background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px}
+.step h2{margin:0 0 4px;font:600 22px Fredoka;display:flex;align-items:center;gap:10px}
+.step h2 .n{width:30px;height:30px;border-radius:50%;background:var(--gold);color:#3d0620;font:15px var(--big);display:inline-flex;align-items:center;justify-content:center}
+.step .sub{margin:0 0 14px;color:var(--soft);font-size:15px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.opt{border:2px solid var(--line);background:var(--card);border-radius:16px;padding:14px 12px;text-align:center;transition:transform .15s,border-color .15s}
+.opt:hover{transform:translateY(-2px);border-color:rgba(255,79,163,.6)}
+.opt.on{border-color:var(--gold);background:var(--card2);box-shadow:0 0 0 3px rgba(255,79,163,.22)}
+.opt img{width:76px;height:76px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);display:block;margin:0 auto 8px}
+.opt .ic{font-size:38px;line-height:1;margin-bottom:6px}
+.opt b{display:block;font:600 19px Fredoka;color:var(--text)}
+.opt span{display:block;color:var(--soft);font-size:14px;margin-top:3px;line-height:1.35}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.names label{font-size:14px;color:var(--soft);display:block;margin-bottom:4px}
+.names input,.ansrow input,.askbox input,.askbox select{width:100%;border:2px solid var(--line);background:#06190f;color:var(--text);border-radius:12px;padding:11px 13px;font:inherit;font-size:16px}
+.names input:focus,.ansrow input:focus,.askbox input:focus{outline:none;border-color:var(--gold)}
+.foes{margin-top:14px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.go{border:0;background:var(--gold);color:#3d0620;border-radius:14px;padding:13px 22px;font:600 17px Fredoka;box-shadow:0 4px 0 var(--brass)}
+.go:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 var(--brass)}
+.go.big{font:20px var(--big);padding:16px 30px}
+.startbar{text-align:center;margin:6px 0 4px}
+.nosave{margin:10px 2px 0;color:var(--dim);font-size:13.5px;text-align:center}
+.pill{border:1px solid var(--line);background:rgba(255,255,255,.07);border-radius:999px;padding:8px 13px;font-weight:600;font-size:14px}
+.pill:hover:not(:disabled){background:rgba(255,255,255,.14)}
+
+/* game */
+.hud{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.roundtag{font:15px var(--big);background:var(--gold);color:#3d0620;padding:6px 14px;border-radius:999px}
+.qcount{color:var(--soft);font-size:15px}
+.scores{display:flex;gap:10px;flex-wrap:wrap}
+.sc{display:flex;align-items:center;gap:8px;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:6px 12px}
+.sc .av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;background:rgba(255,255,255,.1)}
+.sc .nm{font-size:13.5px;color:var(--soft);line-height:1.1}
+.sc .pts{font:24px var(--big);line-height:1}
+.sc.p1 .pts{color:var(--p1)}.sc.p2 .pts{color:var(--p2)}.sc.ai .pts{color:var(--ai)}
+.sc .streak{font-size:12px;color:var(--gold2)}
+.sc.flash{animation:flash .7s ease}
+@keyframes flash{30%{transform:scale(1.08);border-color:var(--gold)}}
+
+.hoststrip{display:flex;gap:12px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin-bottom:12px;flex-wrap:wrap}
+.hostface{width:58px;height:58px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);flex:none}
+.hostface.talk{animation:talk .5s ease-in-out infinite}
+@keyframes talk{50%{box-shadow:0 0 0 6px rgba(255,79,163,.25)}}
+.caption{flex:1;min-width:200px;font-size:16px;line-height:1.45;color:var(--soft)}
+.ctrls{display:flex;flex-wrap:wrap;gap:6px}
+.ctrls .pill{padding:7px 11px;font-size:13.5px}
+
+.qcard{position:relative;background:linear-gradient(170deg,#fffafd,#fbeef5);color:#1d2b24;border-radius:22px;padding:20px 20px 18px;box-shadow:0 14px 34px rgba(0,0,0,.35);border:4px solid var(--gold)}
+.qcard .icons{display:flex;justify-content:center;gap:12px;font-size:30px;line-height:1;margin-bottom:6px}
+.qcard .icons span{animation:hop 2.4s ease-in-out infinite}.qcard .icons span:nth-child(2){animation-delay:.3s}.qcard .icons span:nth-child(3){animation-delay:.6s}
+@keyframes hop{50%{transform:translateY(-4px)}}
+.qcard .cat{text-align:center;font:600 15px Fredoka;color:#0f766e;text-transform:uppercase;letter-spacing:.06em}
+.qcard .cluelab{text-align:center;font:16px var(--big);color:#b8136b;margin:8px 0 2px}
+.qcard .clue{font:italic 700 clamp(25px,3.6vw,38px)/1.28 var(--q);text-align:center;margin:8px auto 12px;max-width:820px;animation:pop .35s ease}
+.qcard .older{list-style:none;margin:0 auto 10px;padding:0;max-width:760px}
+.qcard .older li{font:italic 600 clamp(16px,2vw,19px)/1.35 var(--q);color:#55665c;padding:6px 10px;border-left:4px solid #ffb3d6;margin:5px 0;background:rgba(0,0,0,.03);border-radius:0 8px 8px 0}
+.ptchips{display:flex;justify-content:center;gap:8px;margin:4px 0 10px}
+.ptchips span{font:14px var(--big);padding:5px 12px;border-radius:999px;background:#f1e3ea;color:#8a7380}
+.ptchips span.on{background:#ff4fa3;color:#3d0620;box-shadow:0 0 0 3px rgba(255,79,163,.35)}
+.ptchips span.gone{text-decoration:line-through;opacity:.55}
+.timer{height:10px;background:#efdbe5;border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#2ee6c5,#ff4fa3,#ef4444);transform-origin:left;transition:transform .1s linear}
+.timerlab{font-size:13px;color:#6b6250;text-align:center}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:scale(1);opacity:1}}
+
+.buzzers{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
+.buzzers.two{grid-template-columns:1fr 1fr}
+.buzz{border:0;border-radius:20px;padding:18px 10px;font:clamp(20px,3vw,26px) var(--big);color:#fff;box-shadow:0 7px 0 rgba(0,0,0,.35);transition:transform .08s}
+.buzz small{display:block;font:500 13px Fredoka;opacity:.9;margin-top:3px}
+.buzz:active:not(:disabled){transform:translateY(4px);box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.buzz.p1{background:linear-gradient(180deg,#3b82f6,#1d4ed8)}.buzz.solo{background:linear-gradient(180deg,#ff4fa3,#c0137a)}.buzz.p2{background:linear-gradient(180deg,#a78bfa,#6d28d9)}
+.subrow{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.hintbox{margin-top:12px;background:rgba(46,230,197,.12);border:2px dashed var(--teal);border-radius:14px;padding:10px 14px;font-size:16px;line-height:1.45}
+.aibox{display:flex;align-items:center;gap:10px;margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:15.5px}
+.aibox .face{font-size:30px}
+.aibox.buzzing{border-color:var(--ai);animation:flash .7s ease}
+
+.ansbox{margin-top:14px;background:var(--bg2);border:2px solid var(--gold);border-radius:18px;padding:14px;animation:pop .3s ease}
+.ansbox .who{font:18px var(--big);margin-bottom:8px}
+.ansrow{display:flex;gap:8px}
+.ansrow input{font-size:19px}
+.ansrow .go{white-space:nowrap}
+.mc{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mcb{border:2px solid var(--line);background:var(--card);border-radius:14px;padding:14px 10px;font:600 18px Fredoka;text-align:center}
+.mcb:hover:not(:disabled){border-color:var(--gold)}
+.mcb.right{background:rgba(74,222,128,.25);border-color:var(--right)}.mcb.wrong{background:rgba(255,123,123,.22);border-color:var(--wrong)}
+.anstime{font-size:13px;color:var(--dim);margin-top:6px}
+
+.reveal{margin-top:14px;background:var(--bg2);border:3px solid var(--gold);border-radius:20px;padding:16px;text-align:center;animation:pop .35s ease}
+.reveal .verdict{font:600 18px Fredoka;color:var(--soft)}
+.reveal .verdict.r{color:var(--right)}.reveal .verdict.w{color:var(--wrong)}
+.reveal .answer{font:clamp(30px,5vw,48px)/1.1 var(--big);color:var(--gold2);margin:8px 0 12px;word-break:break-word}
+.reveal .rgrid{display:flex;gap:14px;align-items:flex-start;text-align:left}
+.reveal .pic{flex:0 0 190px;border-radius:14px;overflow:hidden;border:2px solid var(--line);background:#06190f}
+.reveal .pic img{width:100%;display:block;max-height:220px;object-fit:cover}
+.reveal .pic a{display:block;font-size:11.5px;color:var(--dim);padding:4px 6px;text-decoration:none}
+.wow{flex:1;background:rgba(94,234,212,.1);border:1px solid rgba(94,234,212,.35);border-radius:14px;padding:12px 14px;line-height:1.55;font-size:17px}
+.wow .wl{font:14px var(--big);color:var(--teal);margin-bottom:5px}
+.reveal .moves{display:flex;justify-content:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+
+.panel{background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius);padding:22px 18px;text-align:center;animation:pop .35s ease}
+.panel h2{font:clamp(26px,4vw,38px) var(--big);color:var(--gold2);margin:4px 0 8px}
+.panel p{color:var(--soft);font-size:17px;line-height:1.5;max-width:640px;margin:8px auto}
+.panel .bigic{font-size:52px;line-height:1}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.tile{position:relative;border:3px solid var(--line);border-radius:18px;overflow:hidden;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:linear-gradient(160deg,var(--card2),var(--card));transition:transform .15s,border-color .15s}
+.tile:hover:not(:disabled){transform:translateY(-3px);border-color:var(--gold)}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tile .e{font-size:clamp(34px,5vw,52px);line-height:1;position:relative}
+.tile .l{position:relative;font:600 clamp(13px,1.6vw,16px) Fredoka;background:rgba(10,38,29,.82);padding:4px 10px;border-radius:999px}
+.tile .by{position:absolute;top:8px;right:8px;font:12px var(--big);padding:3px 8px;border-radius:999px;color:#fff}
+.tile.taken{opacity:.55}
+.tile.sel{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,79,163,.25)}
+.tile.off{opacity:.5;filter:grayscale(.6)}
+.tile .chk{position:absolute;top:8px;left:8px;width:26px;height:26px;border-radius:50%;background:var(--gold);color:#3d0620;font:15px var(--big);display:flex;align-items:center;justify-content:center}
+.tile.off .chk{background:rgba(255,255,255,.18);color:transparent}
+.owntile{border:3px dashed rgba(255,79,163,.55);border-radius:18px;padding:12px;display:flex;flex-direction:column;justify-content:center;gap:8px;background:rgba(255,79,163,.06);text-align:left}
+.owntile b{font:600 16px Fredoka}
+.owntile p{margin:0;color:var(--soft);font-size:13.5px;line-height:1.35}
+.owntile input{width:100%;border:2px solid var(--line);background:#06190f;color:var(--text);border-radius:10px;padding:9px 10px;font:inherit;font-size:16px}
+.owntile .go{padding:9px 12px;font-size:15px}
+.topicbtns{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.tiles.setup{grid-template-columns:repeat(3,1fr)}
+@media (max-width:760px){.tiles.setup{grid-template-columns:repeat(2,1fr)}.owntile{grid-column:1/-1}}
+.themebox{max-width:520px;margin:12px auto 0;text-align:left}
+.lgrid{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.lclock{font:34px var(--big);color:var(--gold2)}
+.lq{font:italic 700 clamp(24px,3.4vw,34px)/1.3 var(--q);margin:10px 0 16px}
+.final .big{font:clamp(40px,7vw,64px) var(--big);color:var(--gold2);line-height:1}
+.final .podium{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:16px 0}
+.final .pod{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 18px;min-width:140px}
+.final .pod.win{border-color:var(--gold);box-shadow:0 0 0 4px rgba(255,79,163,.2)}
+.final .pod .pts{font:34px var(--big)}
+.recap{text-align:left;margin-top:16px}
+.recap details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:7px 0}
+.recap summary{cursor:pointer;font-weight:600}
+.recap .rf{margin-top:6px;line-height:1.5;color:var(--soft)}
+.askbox{margin-top:16px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.askbox .rowa{display:grid;grid-template-columns:1fr;gap:8px}
+.askreply{margin-top:10px;line-height:1.6;background:rgba(0,0,0,.2);border-radius:12px;padding:12px}
+.loading{display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--soft);padding:30px 8px;text-align:center}
+.dots{display:inline-flex;gap:6px}.dots i{width:11px;height:11px;border-radius:50%;background:var(--gold);animation:dot 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-5px)}}
+.tip{max-width:560px;background:rgba(94,234,212,.08);border:1px solid rgba(94,234,212,.3);border-radius:14px;padding:12px 14px;line-height:1.5}
+.toast{pointer-events:none;position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(30px);background:#06190f;border:2px solid var(--gold);color:var(--text);padding:11px 18px;border-radius:14px;opacity:0;transition:.25s;z-index:50;max-width:90vw;text-align:center;font-weight:600}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
+.confetti i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:fall 1.8s linear forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+.mphost{display:flex;align-items:center;gap:14px;margin:18px 0 4px}
+.mphost .mpfig{width:92px;flex:none;filter:drop-shadow(0 4px 8px rgba(0,0,0,.3))}
+.mphost .mpfig svg{width:100%;height:auto;display:block}
+.mphost .mpbub{position:relative;background:#fff;color:#1f2a44;border:2px solid #c99a2e;border-radius:16px;padding:10px 16px;font-weight:600;font-size:16px;line-height:1.35;max-width:320px}
+.mphost .mpbub::before{content:"";position:absolute;left:-11px;top:50%;margin-top:-9px;border:9px solid transparent;border-right-color:#c99a2e;border-left:0}
+.mphost .mpbub::after{content:"";position:absolute;left:-7px;top:50%;margin-top:-7px;border:7px solid transparent;border-right-color:#fff;border-left:0}
+@media (prefers-reduced-motion:reduce){.qcard .icons span,.hostface.talk{animation:none}}
+@media (max-width:760px){
+  .grid3{grid-template-columns:1fr}
+  .grid3 .opt{display:grid;grid-template-columns:62px 1fr;text-align:left;align-items:center;column-gap:12px;padding:10px 12px}
+  .grid3 .opt img{width:58px;height:58px;margin:0;grid-row:span 2}
+  .grid3 .opt .ic{grid-row:span 2;margin:0;text-align:center}
+  .row2,.names{grid-template-columns:1fr}
+  .tiles{grid-template-columns:repeat(2,1fr)}
+  .banner{grid-template-columns:repeat(3,1fr)}
+  .reveal .rgrid{flex-direction:column}
+  .reveal .pic{flex:none;width:100%;max-width:260px;margin:0 auto}
+  .mc{grid-template-columns:1fr}
+  .brand h1{font-size:25px}
+  .mphost .mpfig{width:72px}
+  body.playing .banner{display:none}
+  body.playing .top{margin-bottom:8px}
+  body.playing .brand p{display:none}
+  .hoststrip{padding:8px 10px;gap:8px}
+  .hostface{width:44px;height:44px}
+  .caption{font-size:15px;min-width:0;flex-basis:calc(100% - 60px)}
+  .ctrls .pill{padding:5px 9px;font-size:12.5px}
+  .qcard{padding:14px 12px}
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="top">
+    <div class="brand">
+      <div class="logo">?</div>
+      <div><h1>The Trivia Room</h1><p>Clue by clue. Buzz in early for more points. Hosted by Mr. Paul.</p></div>
+    </div>
+  </div>
+
+  <!-- banner: drop banner1.jpg to banner6.jpg into the repo to replace the drawn tiles -->
+  <div class="banner" id="banner"></div>
+
+  <!-- ===================== SETUP ===================== -->
+  <section id="setup">
+    <div class="step" id="s1">
+      <h2><span class="n">1</span>Who's playing?</h2>
+      <p class="sub">Pick an age group. It sets the topics and how hard the clues are.</p>
+      <div class="grid3" id="ages"></div>
+    </div>
+
+    <div class="step" id="s2">
+      <h2><span class="n">2</span>How do you want to play?</h2>
+      <p class="sub">Play by yourself against the clock, take on an AI player, or challenge a friend on this screen.</p>
+      <div class="grid3" id="modes"></div>
+      <div class="names hide" id="names">
+        <div><label for="n1">Player 1 name (buzz key: A)</label><input id="n1" maxlength="16" autocomplete="off"></div>
+        <div><label for="n2">Player 2 name (buzz key: L)</label><input id="n2" maxlength="16" autocomplete="off"></div>
+      </div>
+      <div class="foes hide" id="foesWrap">
+        <p class="sub" style="margin:4px 0 10px">Pick your opponent:</p>
+        <div class="grid3" id="foes"></div>
+      </div>
+    </div>
+
+    <div class="step" id="s3">
+      <h2><span class="n">3</span>How tough?</h2>
+      <div class="row2">
+        <div><p class="sub">Difficulty</p><div class="grid3" id="levels"></div></div>
+        <div><p class="sub">Game length</p><div class="grid2" id="lengths"></div></div>
+      </div>
+    </div>
+
+    <div class="step" id="s4">
+      <h2><span class="n">4</span>Pick your topics</h2>
+      <p class="sub">Tap to turn topics on or off. Pick one, a few, or all of them, plus your own topic if you like. Every round uses only your picks.</p>
+      <div id="topicArea"><div class="tip" style="margin:0 auto">👆 Pick who's playing first, and the topics will show up here.</div></div>
+    </div>
+
+    <div class="startbar"><button class="go big" id="startBtn">🔔 Start the game</button></div>
+    <p class="nosave">No sign-up. Nothing you type is saved. New questions every game.</p>
+    <div class="mphost" id="mphost" role="note" aria-label="Mr. Paul says: Ready for trivia night?"><div class="mpfig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 380" class="mph-svg" aria-hidden="true"><defs><linearGradient id="mph-skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d2bb"></stop><stop offset="1" stop-color="#eebc9f"></stop></linearGradient><linearGradient id="mph-coat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"></stop><stop offset="1" stop-color="#e6ecf2"></stop></linearGradient><linearGradient id="mph-lens" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d8dde0" stop-opacity=".45"></stop><stop offset="1" stop-color="#aeb6bc" stop-opacity=".3"></stop></linearGradient><linearGradient id="mph-glens" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6f6ff"></stop><stop offset=".6" stop-color="#a9d8f2"></stop><stop offset="1" stop-color="#7fbfe3"></stop></linearGradient></defs><path d="M40 380 C44 318 78 290 122 282 L160 300 L198 282 C242 290 276 318 280 380 Z" fill="#7c3aed" stroke="#4c1d95" stroke-width="3"></path><path d="M122 282 L160 300 L198 282 L188 380 L132 380 Z" fill="#f8fafc"></path><path d="M138 286 L160 300 L150 316 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"></path><path d="M182 286 L160 300 L170 316 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"></path><path d="M122 282 L148 330 L136 380 L112 380 L104 300 Z" fill="#a78bfa" stroke="#4c1d95" stroke-width="3" stroke-linejoin="round"></path><path d="M198 282 L172 330 L184 380 L208 380 L216 300 Z" fill="#a78bfa" stroke="#4c1d95" stroke-width="3" stroke-linejoin="round"></path><path d="M154 304 L166 304 L170 312 L164 362 L160 368 L156 362 L150 312 Z" fill="#fbbf24" stroke="#00000033" stroke-width="1.5"></path><circle cx="80" cy="330" r="2.2" fill="#fde68a"></circle><circle cx="96" cy="350" r="2.2" fill="#fde68a"></circle><circle cx="232" cy="334" r="2.2" fill="#fde68a"></circle><circle cx="250" cy="352" r="2.2" fill="#fde68a"></circle><circle cx="66" cy="360" r="2.2" fill="#fde68a"></circle><circle cx="244" cy="368" r="2.2" fill="#fde68a"></circle><circle cx="110" cy="372" r="2.2" fill="#fde68a"></circle><circle cx="214" cy="360" r="2.2" fill="#fde68a"></circle><rect x="70" y="330" width="56" height="22" rx="4" fill="#fbbf24"></rect><text x="98" y="345.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="#4c1d95">Mr. Paul</text><g transform="translate(220 296) rotate(-18)"><circle cx="14" cy="12" r="13" fill="#cbd5e1" stroke="#475569" stroke-width="2.5"></circle><path d="M6 6 L22 18 M4 12 L18 22 M10 2 L24 12" stroke="#64748b" stroke-width="1.5"></path><rect x="8" y="24" width="12" height="40" rx="5" fill="#111827"></rect><rect x="6" y="24" width="16" height="6" rx="2" fill="#ffd166"></rect></g><circle cx="222" cy="352" r="11" fill="#eab597" stroke="#cf957a" stroke-width="1.5"></circle><!-- neck --><path d="M134 240 L136 290 Q160 304 184 290 L186 240 Z" fill="#e8b294"></path><!-- side hair (behind head), soft and fluffy --><g fill="#dedad2"><ellipse cx="82" cy="130" rx="14" ry="22"></ellipse><ellipse cx="78" cy="152" rx="18" ry="30"></ellipse><ellipse cx="76" cy="182" rx="14" ry="24"></ellipse><ellipse cx="88" cy="206" rx="12" ry="16"></ellipse><ellipse cx="238" cy="130" rx="14" ry="22"></ellipse><ellipse cx="242" cy="152" rx="18" ry="30"></ellipse><ellipse cx="244" cy="182" rx="14" ry="24"></ellipse><ellipse cx="232" cy="206" rx="12" ry="16"></ellipse></g><g stroke="#c2bdb3" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="M70 132 C64 150 64 170 70 190"></path><path d="M78 140 C74 160 74 184 82 206"></path><path d="M66 124 C62 118 60 112 61 106"></path><path d="M250 132 C256 150 256 170 250 190"></path><path d="M242 140 C246 160 246 184 238 206"></path><path d="M254 124 C258 118 260 112 259 106"></path></g><!-- ears --><ellipse cx="82" cy="168" rx="13" ry="20" fill="#eab597"></ellipse><ellipse cx="238" cy="168" rx="13" ry="20" fill="#eab597"></ellipse><path d="M84 158 Q78 168 85 178" stroke="#cf957a" stroke-width="2.5" fill="none" stroke-linecap="round"></path><path d="M236 158 Q242 168 235 178" stroke="#cf957a" stroke-width="2.5" fill="none" stroke-linecap="round"></path><!-- head --><path d="M160 42 C216 42 240 86 240 142 C240 210 214 254 160 254 C106 254 80 210 80 142 C80 86 104 42 160 42 Z" fill="url(#mph-skin)"></path><!-- thinning hair on top --><path d="M90 118 C88 74 116 46 160 44 C204 46 232 74 230 118 C222 96 206 82 186 80 C176 70 146 70 134 80 C114 82 98 96 90 118 Z" fill="#d6d1c8"></path><g stroke="#b3ada2" stroke-width="2" fill="none" stroke-linecap="round"><path d="M110 84 C122 62 140 52 160 50"></path><path d="M122 78 C134 62 150 56 166 56"></path><path d="M210 84 C198 62 180 52 160 50"></path><path d="M198 78 C186 62 170 56 154 58"></path><path d="M96 106 C100 90 108 80 120 72"></path><path d="M224 106 C220 90 212 80 200 72"></path><path d="M146 72 C150 64 158 60 166 62"></path><path d="M160 70 C164 62 172 58 180 60"></path></g><ellipse cx="160" cy="58" rx="22" ry="7" fill="#fff" opacity=".22"></ellipse><g><path d="M108 136 Q126 126 146 132" stroke="#8c847a" stroke-width="5" fill="none" stroke-linecap="round"></path><path d="M174 132 Q194 126 212 136" stroke="#8c847a" stroke-width="5" fill="none" stroke-linecap="round"></path></g><!-- eyes --><ellipse cx="128" cy="158" rx="10" ry="7.5" fill="#fff"></ellipse><ellipse cx="192" cy="158" rx="10" ry="7.5" fill="#fff"></ellipse><circle cx="129" cy="158" r="5.5" fill="#7d9277"></circle><circle cx="193" cy="158" r="5.5" fill="#7d9277"></circle><circle cx="129" cy="158" r="2.6" fill="#22262b"></circle><circle cx="193" cy="158" r="2.6" fill="#22262b"></circle><circle cx="131" cy="156" r="1.4" fill="#fff"></circle><circle cx="195" cy="156" r="1.4" fill="#fff"></circle><!-- smile crinkles --><path d="M112 164 Q118 170 126 168" stroke="#d29c80" stroke-width="2" fill="none" stroke-linecap="round"></path><path d="M208 164 Q202 170 194 168" stroke="#d29c80" stroke-width="2" fill="none" stroke-linecap="round"></path><!-- glasses: dark grey translucent rectangular frames --><rect x="100" y="138" width="56" height="40" rx="8" fill="url(#mph-lens)" stroke="#555b63" stroke-width="6"></rect><rect x="164" y="138" width="56" height="40" rx="8" fill="url(#mph-lens)" stroke="#555b63" stroke-width="6"></rect><path d="M156 152 Q160 148 164 152" stroke="#555b63" stroke-width="5" fill="none"></path><path d="M100 148 L84 146" stroke="#555b63" stroke-width="5" stroke-linecap="round"></path><path d="M220 148 L236 146" stroke="#555b63" stroke-width="5" stroke-linecap="round"></path><circle cx="104" cy="142" r="2" fill="#9aa1a9"></circle><circle cx="216" cy="142" r="2" fill="#9aa1a9"></circle><!-- nose --><path d="M160 168 C156 186 150 196 152 202 C156 208 166 208 170 202" stroke="#cf957a" stroke-width="3.5" fill="none" stroke-linecap="round"></path><!-- rosy cheeks --><ellipse cx="114" cy="200" rx="15" ry="9" fill="#f29a8a" opacity=".45"></ellipse><ellipse cx="206" cy="200" rx="15" ry="9" fill="#f29a8a" opacity=".45"></ellipse><!-- light stubble around mouth and chin --><path d="M122 212 C128 244 192 244 198 212 C198 234 184 252 160 252 C136 252 122 234 122 212 Z" fill="#c9b6a6" opacity=".22"></path><g><path d="M136 220 Q160 236 184 220" stroke="#b5635a" stroke-width="4.5" fill="none" stroke-linecap="round"></path><path d="M132 218 Q134 222 137 221" stroke="#b5635a" stroke-width="3" fill="none" stroke-linecap="round"></path><path d="M188 218 Q186 222 183 221" stroke="#b5635a" stroke-width="3" fill="none" stroke-linecap="round"></path></g></svg></div><div class="mpbub">Ready for trivia night?</div></div>
+  </section>
+
+  <!-- ===================== GAME ===================== -->
+  <section id="game" class="hide">
+    <div class="hud">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="roundtag" id="roundTag">Round 1</span><span class="qcount" id="qCount"></span></div>
+      <div class="scores" id="scores"></div>
+    </div>
+    <div class="hoststrip">
+      <img class="hostface" id="hostFace" src="host5.jpg" alt="Mr. Paul">
+      <div class="caption" id="caption">Welcome to The Trivia Room!</div>
+      <div class="ctrls">
+        <button class="pill" id="pauseBtn">⏸ Pause</button>
+        <button class="pill" id="stopBtn">⏹ Stop</button>
+        <button class="pill" id="muteBtn">🔇 Mute</button>
+        <button class="pill" id="restartBtn">↺ Restart</button>
+        <button class="pill" id="closeBtn">✕ Close</button>
+        <button class="pill" id="homeBtn">⌂ Back to Start</button>
+      </div>
+    </div>
+    <div id="stage"></div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="confetti" id="confetti"></div>
+
+<script>
+// =====================================================================
+// The Trivia Room: clue-ladder trivia with Mr. Paul. Solo, vs. a person, or vs. the computer.
+// Talks to /api/trivia (questions, fact-check, judging) and /api/speak (Mr. Paul's voice).
+// Nothing is saved: no repeats within one visit, fresh random angles every game.
+// =====================================================================
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+// ---------- setup choices ----------
+const AGES = {
+  junior: { label:"Junior Trivia", range:"Ages 5–10", face:"kid5.jpg", kid:true,
+    cats:[["🐾","Animals"],["🚀","Space"],["🍕","Food"],["🧸","Toys & Games"],["🐠","Ocean"],["🌍","Around the World"],["🔬","Science Fun"],["🎲","Anything Goes"]] },
+  teen: { label:"Challengers", range:"Ages 11–17", face:"teen5.jpg",
+    cats:[["🔬","Science"],["🐾","Animals"],["🗺️","Geography"],["🎬","Movies & TV"],["🎵","Music"],["🎮","Video Games"],["💡","Inventions & Tech"],["🎲","Anything Goes"]] },
+  adult: { label:"Trivia Night", range:"Ages 18+", face:"host5.jpg",
+    cats:[["🏛️","History"],["🗺️","Geography"],["⚾","Sports"],["🎵","Music"],["📺","Movies & TV"],["🔬","Science & Nature"],["📻","Pop Culture & Nostalgia"],["🎲","Anything Goes"]] }
+};
+const MODES = {
+  solo: { ic:"⏱️", label:"Play by Myself", text:"Just you against the clock. Beat the target score." },
+  ai:   { ic:"🤖", label:"Play Against AI", text:"Take on an AI player. You pick how good it is." },
+  duo:  { ic:"👥", label:"Play Against a Friend", text:"Two players, one screen, two buzzers." }
+};
+const FOES = {
+  rookie:  { ic:"🐣", name:"Rookie Riley", text:"Usually waits for Clue 3. Friendly and a little nervous.", buzz:[.05,.15,.55], right:.52, steal:.3, light:[6,9], theme:.3,
+    lines:{ buzz:["Ooh, ooh, I think I know!","Okay, here goes nothing!","Me! Pick me!"], win:["I got one! Did you see that?","Wow, I actually knew that!"], miss:["Oops, that wasn't it.","Shoot. I was so sure!"], lose:["You're good at this!","Nice one!"] } },
+  regular: { ic:"🎩", name:"Regular Reggie", text:"Often buzzes at Clue 2. A fair match.", buzz:[.15,.42,.78], right:.72, steal:.5, light:[9,13], theme:.55,
+    lines:{ buzz:["I'll take that one.","Got it, I think.","Buzzing in!"], win:["That's how it's done.","Points on the board!"], miss:["Hmm, not my best guess.","Well, that's embarrassing."], lose:["Good call.","You beat me to it!"] } },
+  champ:   { ic:"🏆", name:"The Champ", text:"Sometimes buzzes at Clue 1. Hard to beat.", buzz:[.35,.62,.92], right:.88, steal:.7, light:[12,17], theme:.8,
+    lines:{ buzz:["Too easy. Buzzing!","I've seen this one before.","Mine!"], win:["Champ strikes again!","Never in doubt."], miss:["Even champs slip sometimes.","Wait, what? Rematch!"], lose:["Not bad, not bad at all.","Okay, you got me there."] } }
+};
+const LEVELS = { easy:{ label:"Easy", ic:"🙂", clueSec:11, adj:.06, target:2.14 }, medium:{ label:"Medium", ic:"🤔", clueSec:9, adj:0, target:1.8 }, hard:{ label:"Hard", ic:"🔥", clueSec:8, adj:-.1, target:1.47 } };
+const LENGTHS = { quick:{ label:"Quick game", text:"5 questions a round", n:5 }, full:{ label:"Full game", text:"10 questions a round", n:10 } };
+const QA_ICONS = ["❓","💡","🧠","🔎","⭐","🎯","📚","🔔"];
+const BANNER = [["❓","Trivia"],["🔔","Buzz in"],["💡","Clues"],["🏆","Champ"],["🧠","Think fast"],["⚡","Lightning"]];
+
+const S = { age:null, mode:null, foe:"regular", level:"medium", len:"quick", n1:"Player 1", n2:"Player 2",
+  topics:null, own:null, ownOn:false, own2:null, own2On:false, used:[], players:[], round:0, recap:[], pre:{}, paused:false, hintsLeft:{}, token:0, qtok:0 };
+
+// ---------- helpers ----------
+let toastT;
+function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 3800); }
+async function post(url, body, ms){
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), ms || 90000);
+  try {
+    const r = await fetch(url, { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify(body), signal: ctl.signal });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.message || "Something went wrong. Please try again."); e.gate = r.status === 402; throw e; }
+    return j;
+  } finally { clearTimeout(tm); }
+}
+const ageInfo = () => AGES[S.age] || AGES.adult;
+const slug = s => String(s).toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+function confetti(){
+  const box = $("confetti"); const cols = ["#ff4fa3","#2ee6c5","#60a5fa","#a78bfa","#ff9fcb","#4ade80"];
+  for (let i = 0; i < 80; i++) { const c = document.createElement("i"); c.style.left = Math.random() * 100 + "vw"; c.style.background = cols[i % cols.length]; c.style.animationDelay = (Math.random() * .5) + "s"; c.style.animationDuration = (1.4 + Math.random()) + "s"; box.appendChild(c); }
+  setTimeout(() => box.innerHTML = "", 3200);
+}
+// an image that quietly disappears if the file isn't there (so drawn tiles show instead)
+const optImg = (src, alt) => `<img src="${esc(src)}" alt="${esc(alt || "")}" onerror="this.remove()">`;
+
+// ---------- embed: tell the website page how tall we are ----------
+let lastH = 0;
+function postHeight(){ const app = $("app"); const h = Math.ceil(app.getBoundingClientRect().height + app.offsetTop + 6); if (Math.abs(h - lastH) > 4) { lastH = h; try { parent.postMessage({ lwToolHeight:h, triviaRoomHeight:h }, "*"); } catch(e){} } }
+new ResizeObserver(postHeight).observe($("app"));
+window.addEventListener("load", postHeight);
+function scrollTop(){ try { parent.postMessage({ lwToolScroll:true, triviaRoomScroll:true }, "*"); } catch(e){} try { $("app").scrollIntoView({ block:"start", behavior:"smooth" }); } catch(e){} }
+
+// ---------- banner ----------
+$("banner").innerHTML = BANNER.map((b, i) => `<div class="bt"><span class="e">${b[0]}</span><span class="l">${esc(b[1])}</span>${optImg("banner" + (i + 1) + ".jpg", b[1])}</div>`).join("");
+
+// ---------- setup screens ----------
+function paintSetup(){
+  $("ages").innerHTML = Object.entries(AGES).map(([k, a]) => `<button class="opt ${S.age === k ? "on" : ""}" data-age="${k}"><img src="${a.face}" alt=""><b>${esc(a.label)}</b><span>${esc(a.range)}</span></button>`).join("");
+  $("modes").innerHTML = Object.entries(MODES).map(([k, m]) => `<button class="opt ${S.mode === k ? "on" : ""}" data-mode="${k}"><div class="ic">${m.ic}</div><b>${esc(m.label)}</b><span>${esc(m.text)}</span></button>`).join("");
+  $("foes").innerHTML = Object.entries(FOES).map(([k, f]) => `<button class="opt ${S.foe === k ? "on" : ""}" data-foe="${k}"><div class="ic">${f.ic}</div><b>${esc(f.name)}</b><span>${esc(f.text)}</span></button>`).join("");
+  $("levels").innerHTML = Object.entries(LEVELS).map(([k, l]) => `<button class="opt ${S.level === k ? "on" : ""}" data-level="${k}"><div class="ic">${l.ic}</div><b>${esc(l.label)}</b></button>`).join("");
+  $("lengths").innerHTML = Object.entries(LENGTHS).map(([k, l]) => `<button class="opt ${S.len === k ? "on" : ""}" data-len="${k}"><b>${esc(l.label)}</b><span>${esc(l.text)}</span></button>`).join("");
+  paintTopics();
+  $("names").classList.toggle("hide", S.mode !== "duo");
+  $("foesWrap").classList.toggle("hide", S.mode !== "ai");
+}
+$("setup").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.topic || b.dataset.tall !== undefined || b.dataset.tnone !== undefined || b.id === "ownAdd") return;
+  if (b.dataset.age) { if (S.age !== b.dataset.age) { S.topics = null; } S.age = b.dataset.age; }
+  else if (b.dataset.mode) S.mode = b.dataset.mode;
+  else if (b.dataset.foe) S.foe = b.dataset.foe;
+  else if (b.dataset.level) S.level = b.dataset.level;
+  else if (b.dataset.len) S.len = b.dataset.len;
+  else return;
+  paintSetup();
+});
+paintSetup();
+// ---------- Step 4: topics (any combination of the 8 plus your own) ----------
+function pName(n){ const el = $(n === 1 ? "n1" : "n2"); return (el && el.value.trim()) || ("Player " + n); }
+function paintTopics(){
+  const area = $("topicArea"); if (!area) return;
+  if (!S.age) return;
+  const all = allCats(); if (!S.topics) S.topics = all.slice();
+  const duo = S.mode === "duo";
+  const keep = [1, 2].map(n => $(n === 1 ? "ownIn" : "ownIn2") ? $(n === 1 ? "ownIn" : "ownIn2").value : "");
+  // one "own topic" box, or one per player when two friends play
+  const slots = duo ? [1, 2] : [1];
+  const ownOf = n => n === 1 ? S.own : S.own2, onOf = n => n === 1 ? S.ownOn : S.own2On;
+  const ownTile = n => ownOf(n) ? `<button class="tile ${onOf(n) ? "sel" : "off"}" data-topic="__own${n === 1 ? "" : "2"}" aria-pressed="${onOf(n)}"><span class="chk">✓</span><span class="e">✏️</span><span class="l">${esc(ownOf(n))}</span>${duo ? `<span class="by pn${n}" style="background:${n === 1 ? "var(--p1)" : "var(--p2)"}">${esc(pName(n))}</span>` : ""}</button>` : "";
+  const ownBox = n => { const sfx = n === 1 ? "" : "2"; const who = duo ? `<span class="pn${n}">${esc(pName(n))}</span>'s own topic` : "your own topic";
+    return `<div class="owntile" ${duo ? `style="border-color:${n === 1 ? "var(--p1)" : "var(--p2)"}"` : ""}><b>✏️ ${ownOf(n) ? "Change " : "Add "}${who}</b><p>Anything ${duo ? "you'd" : "you'd"} like questions about, like dogs, the Olympics, pizza or the 1980s.</p>
+      <input id="ownIn${sfx}" maxlength="60" autocomplete="off" aria-label="${duo ? esc(pName(n)) + "'s" : "Your"} own topic"><button class="go" id="ownAdd${sfx}">${ownOf(n) ? "Change it" : "Add it"}</button><div id="ownMsg${sfx}" style="color:var(--gold2);font-size:14px"></div></div>`; };
+  area.innerHTML = `<div class="topicbtns"><button class="pill" data-tall>✅ All topics</button><button class="pill" data-tnone>Clear all</button></div>
+    <div class="tiles setup">${ageInfo().cats.map(([e, l]) => { const on = S.topics.includes(l); return `<button class="tile ${on ? "sel" : "off"}" data-topic="${esc(l)}" aria-pressed="${on}">${optImg("cat-" + slug(l) + ".jpg", l)}<span class="chk">✓</span><span class="e">${e}</span><span class="l">${esc(l)}</span></button>`; }).join("")}
+      ${slots.map(ownTile).join("")}${slots.map(ownBox).join("")}
+    </div><p class="nosave" id="topicCount"></p>`;
+  slots.forEach((n, k) => { if (keep[k]) $(n === 1 ? "ownIn" : "ownIn2").value = keep[k]; });
+  const n = catsFor().length * ((S.topics.length || (S.own && S.ownOn) || (duo && S.own2 && S.own2On)) ? 1 : 0);
+  $("topicCount").textContent = n ? `${n} topic${n === 1 ? "" : "s"} picked` : "Pick at least one topic";
+  area.querySelectorAll("[data-topic]").forEach(t => t.onclick = () => {
+    const k = t.dataset.topic;
+    if (k === "__own") S.ownOn = !S.ownOn;
+    else if (k === "__own2") S.own2On = !S.own2On;
+    else S.topics = S.topics.includes(k) ? S.topics.filter(x => x !== k) : all.filter(x => x === k || S.topics.includes(x));
+    paintTopics();
+  });
+  area.querySelector("[data-tall]").onclick = () => { S.topics = all.slice(); if (S.own) S.ownOn = true; if (S.own2) S.own2On = true; paintTopics(); };
+  area.querySelector("[data-tnone]").onclick = () => { S.topics = []; S.ownOn = false; S.own2On = false; paintTopics(); };
+  slots.forEach(n => {
+    const sfx = n === 1 ? "" : "2";
+    const add = async () => {
+      const inp = $("ownIn" + sfx), btn = $("ownAdd" + sfx), msg = $("ownMsg" + sfx);
+      const raw = inp.value.trim();
+      if (!raw) { msg.textContent = "Type a topic first."; return; }
+      btn.disabled = true; btn.textContent = "Checking…";
+      let r; try { r = await post("/api/trivia", { part:"topic", age:S.age, topic:raw }, 15000); } catch(e){ r = { ok:true, topic:raw }; }
+      if (!r.ok) { btn.disabled = false; btn.textContent = (n === 1 ? S.own : S.own2) ? "Change it" : "Add it"; msg.textContent = "🤔 " + r.say; return; }
+      if (n === 1) { S.own = r.topic; S.ownOn = true; } else { S.own2 = r.topic; S.own2On = true; }
+      inp.value = ""; paintTopics(); toast(`✏️ Added: ${r.topic}`);
+    };
+    $("ownAdd" + sfx).onclick = add; $("ownIn" + sfx).onkeydown = e => { if (e.key === "Enter") add(); };
+  });
+}
+// update the names on the own-topic boxes as players type (without rebuilding, so taps never get lost)
+["n1", "n2"].forEach((id, k) => $(id).addEventListener("input", () => document.querySelectorAll(".pn" + (k + 1)).forEach(el => el.textContent = pName(k + 1))));
+
+$("startBtn").onclick = () => {
+  if (!S.age) { toast("Pick who's playing first."); $("s1").scrollIntoView({ behavior:"smooth", block:"center" }); return; }
+  if (!S.mode) { toast("Pick how you want to play."); $("s2").scrollIntoView({ behavior:"smooth", block:"center" }); return; }
+  if (!(S.topics || []).length && !(S.own && S.ownOn) && !(S.mode === "duo" && S.own2 && S.own2On)) { toast("Pick at least one topic."); $("s4").scrollIntoView({ behavior:"smooth", block:"center" }); return; }
+  for (const id of ["ownIn", "ownIn2"]) if ($(id) && $(id).value.trim()) { toast("Tap \"Add it\" to use the own topic, or clear the box."); $(id).focus(); return; }
+  blessVoice(); startGame();
+};
+
+// ---------- Mr. Paul's voice (reads round intros, answers and Wow facts; clues stay silent so buzzing is fair) ----------
+let muted = false, voiceEl = new Audio(), sayTok = 0;
+function blessVoice(){ try { voiceEl.muted = true; voiceEl.play().catch(() => {}); voiceEl.pause(); voiceEl.muted = false; } catch(e){} }
+function stopVoice(){ sayTok++; try { voiceEl.pause(); } catch(e){} try { speechSynthesis.cancel(); } catch(e){} $("hostFace").classList.remove("talk"); }
+async function say(text, plain){
+  const my = ++sayTok;
+  $("caption").innerHTML = plain ? esc(text) : text;
+  const tmp = document.createElement("div"); tmp.innerHTML = plain ? esc(text) : text; const spoken = tmp.textContent;
+  if (muted || S.paused) return;
+  let data = null;
+  try { data = await post("/api/speak", { text: spoken, kid: !!ageInfo().kid }, 25000); } catch(e){ data = null; }
+  if (my !== sayTok || muted) return;
+  $("hostFace").classList.add("talk");
+  if (data && data.audio) {
+    voiceEl.src = "data:audio/mpeg;base64," + data.audio;
+    voiceEl.onended = () => { if (my === sayTok) $("hostFace").classList.remove("talk"); };
+    try { await voiceEl.play(); } catch(e){ $("hostFace").classList.remove("talk"); }
+  } else {
+    try { const u = new SpeechSynthesisUtterance(spoken); u.onend = () => $("hostFace").classList.remove("talk"); speechSynthesis.speak(u); } catch(e){ $("hostFace").classList.remove("talk"); }
+  }
+}
+$("muteBtn").onclick = () => { muted = !muted; if (muted) stopVoice(); $("muteBtn").textContent = muted ? "🔊 Sound on" : "🔇 Mute"; };
+$("stopBtn").onclick = () => stopVoice();
+$("pauseBtn").onclick = () => setPaused(!S.paused);
+function setPaused(p, quiet){
+  S.paused = p; $("pauseBtn").textContent = p ? "▶ Continue" : "⏸ Pause";
+  if (p) { try { voiceEl.pause(); } catch(e){} try { speechSynthesis.pause(); } catch(e){} if (!quiet) toast("Paused. Tap Continue when you're ready."); }
+  else { try { if (voiceEl.src && !voiceEl.ended && voiceEl.currentTime > 0) voiceEl.play().catch(() => {}); } catch(e){} try { speechSynthesis.resume(); } catch(e){} }
+  document.querySelectorAll("#stage input, #stage .buzz, #stage .mcb").forEach(el => { if (p) { el.dataset.wasDis = el.disabled ? "1" : ""; el.disabled = true; } else if (el.dataset.wasDis !== undefined) { el.disabled = el.dataset.wasDis === "1"; delete el.dataset.wasDis; } });
+}
+$("restartBtn").onclick = () => { if (confirmLeave("Restart with new questions?")) startGame(); };
+$("homeBtn").onclick = () => { if (confirmLeave("Go back to the start?")) backToStart(); };
+$("closeBtn").onclick = () => { if (confirmLeave("End this game now and see the scores?")) { S.token++; S.qtok++; stopVoice(); clearTimer(); finalScreen(true); } };
+function confirmLeave(q){ if (S.over) return true; try { return window.confirm(q); } catch(e){ return true; } }
+function backToStart(){ S.token++; S.qtok++; stopVoice(); clearTimer(); setPaused(false); $("game").classList.add("hide"); $("setup").classList.remove("hide"); document.body.classList.remove("playing"); scrollTop(); }
+
+// a tiny timer that respects Pause
+let timerId = null;
+function clearTimer(){ if (timerId) clearInterval(timerId); timerId = null; }
+function runTimer(sec, onTick, onDone){
+  clearTimer(); let left = sec * 1000, last = performance.now();
+  timerId = setInterval(() => {
+    const now = performance.now(), dt = now - last; last = now;
+    if (S.paused) return;
+    left -= dt; onTick(Math.max(0, left) / (sec * 1000), Math.ceil(Math.max(0, left) / 1000));
+    if (left <= 0) { clearTimer(); onDone(); }
+  }, 100);
+}
+const until = cond => new Promise(r => { const t = setInterval(() => { if (cond()) { clearInterval(t); r(); } }, 120); });
+const waitUnpaused = () => S.paused ? until(() => !S.paused) : Promise.resolve();
+
+// ---------- players and score ----------
+function makePlayers(){
+  const p = [];
+  if (S.mode === "duo") {
+    p.push({ id:"p1", name: ($("n1").value.trim() || "Player 1").slice(0, 16), ic:"🔵", human:true, key:"a" });
+    p.push({ id:"p2", name: ($("n2").value.trim() || "Player 2").slice(0, 16), ic:"🩷", human:true, key:"l" });
+  } else {
+    p.push({ id:"p1", name:"You", ic:"🙂", human:true, key:" " });
+    if (S.mode === "ai") { const f = FOES[S.foe]; p.push({ id:"ai", name:f.name, ic:f.ic, human:false }); }
+  }
+  p.forEach(x => { x.score = 0; x.streak = 0; x.right = 0; S.hintsLeft[x.id] = 1; });
+  return p;
+}
+function paintScores(flashId){
+  $("scores").innerHTML = S.players.map(p => `<div class="sc ${p.id} ${flashId === p.id ? "flash" : ""}"><div class="av">${p.ic}</div><div><div class="nm">${esc(p.name)}</div><div class="pts">${p.score}</div>${p.streak >= 2 ? `<div class="streak">🔥 ${p.streak} in a row</div>` : ""}</div></div>`).join("")
+    + (S.mode === "solo" ? `<div class="sc"><div class="av">🎯</div><div><div class="nm">Target</div><div class="pts" style="color:var(--teal)">${target()}</div></div></div>` : "");
+}
+function target(){ const n = LENGTHS[S.len].n * 3; return Math.round(n * LEVELS[S.level].target + 8); }
+function award(p, pts, why){
+  p.score += pts; paintScores(p.id);
+  if (why) toast(why);
+}
+function streakUpdate(winner){
+  S.players.forEach(p => {
+    if (p === winner) {
+      p.streak++; p.right++;
+      if (p.streak >= 3) { p.score += 2; p.streak = 0; setTimeout(() => toast(`🔥 ${p.name === "You" ? "Three in a row! +2 bonus" : p.name + ": three in a row! +2 bonus"}`), 600); }
+    } else p.streak = 0;
+  });
+  paintScores(winner && winner.id);
+}
+
+// ---------- fetching rounds (with prefetch so the game rarely waits) ----------
+function allCats(){ return ageInfo().cats.map(c => c[1]); }
+// the topics picked on the setup screen (any of the 8, plus the player's own topic if it's turned on)
+function catsFor(){ const t = (S.topics || allCats()).slice(); if (S.own && S.ownOn) t.push(S.own); if (S.mode === "duo" && S.own2 && S.own2On && !t.includes(S.own2)) t.push(S.own2); return t.length ? t : allCats(); }
+function iconFor(c){ const f = ageInfo().cats.find(x => x[1] === c); return f ? f[0] : "✏️"; }
+function fetchRound(kind, categories){
+  return post("/api/trivia", { part:"round", kind, age:S.age, level:S.level, count:LENGTHS[S.len].n, categories: categories || catsFor(), allCats: allCats(), avoid:S.used }, 95000);
+}
+function fetchLightning(){ return post("/api/trivia", { part:"lightning", age:S.age, level:S.level, categories:catsFor(), allCats:allCats(), avoid:S.used }, 60000); }
+function cleanQs(list){
+  const seen = new Set(S.used.map(a => a.toLowerCase()));
+  return (list || []).filter(q => { const k = q.answer.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+const TIPS = [
+  "Buzz early for 3 points, but a wrong buzz lets the other player steal.",
+  "Three right answers in a row earns a <b>streak</b> bonus: 2 extra points.",
+  "Spelling doesn't count against you. Mr. Paul knows what you meant.",
+  "Stuck? Use your one <b>Ask Mr. Paul</b> hint. It nudges you without giving it away.",
+  "In the <b>Mystery Theme</b> round, every answer is connected. Figure out how for 3 bonus points.",
+  "The <b>Lightning Round</b> is 60 seconds of quick picks. No clues, just speed."
+];
+function loadingPanel(msg){
+  $("stage").innerHTML = `<div class="panel"><div class="loading"><div class="dots"><i></i><i></i><i></i></div><div>${esc(msg)}</div><div class="tip">💡 ${pick(TIPS)}</div></div></div>`;
+}
+async function getRound(key, maker){
+  for (let tries = 0; tries < 2; tries++) {
+    try { if (!S.pre[key]) S.pre[key] = maker(); const r = await S.pre[key]; return r; }
+    catch(e){ S.pre[key] = null; if (e.gate) throw e; if (tries) throw e; }
+  }
+}
+
+// ---------- the game ----------
+async function startGame(){
+  const tok = ++S.token; S.qtok++;
+  stopVoice(); clearTimer(); setPaused(false);
+  S.players = makePlayers(); S.round = 0; S.recap = []; S.pre = {}; S.over = false;
+  $("setup").classList.add("hide"); $("game").classList.remove("hide"); document.body.classList.add("playing");
+  $("hostFace").src = ageInfo().face; paintScores(); scrollTop();
+  S.pre.r1 = fetchRound("warmup"); S.pre.light = fetchLightning();
+  S.pre.r1.then(() => { if (tok === S.token) S.pre.r3 = fetchRound("mystery"); }).catch(() => {});
+  try {
+    await roundIntro(1, "Warm-Up", "🌟", "Mixed categories to get you going. Clues show up one at a time: 3 points, then 2, then 1. Buzz in when you know it!", tok);
+    if (tok !== S.token) return;
+    await playClueRound(1, await withLoading("Mr. Paul is writing your questions…", () => getRound("r1", () => fetchRound("warmup"))), tok);
+    if (tok !== S.token) return;
+    const picks = await pickCategories(tok);
+    if (tok !== S.token) return;
+    S.pre.r2 = fetchRound("pick", picks);
+    await roundIntro(2, "Your Pick", "🎯", picks.length > 1 ? `Questions from the categories you chose: ${picks.join(" and ")}.` : `A whole round of ${picks[0]}!`, tok);
+    if (tok !== S.token) return;
+    await playClueRound(2, await withLoading("Writing questions from your categories…", () => getRound("r2", () => fetchRound("pick", picks))), tok);
+    if (tok !== S.token) return;
+    await roundIntro(3, "Mystery Theme", "🕵️", "Every answer this round shares a secret connection. Play the questions, then guess the theme for 3 bonus points.", tok);
+    if (tok !== S.token) return;
+    const r3 = await withLoading("Hiding a secret theme in your questions…", () => getRound("r3", () => fetchRound("mystery")));
+    await playClueRound(3, r3, tok);
+    if (tok !== S.token) return;
+    if (r3 && r3.theme) await themeGuess(r3, tok);
+    if (tok !== S.token) return;
+    await roundIntro(4, "Lightning Round", "⚡", "60 seconds. Quick multiple choice, 1 point each. No clues, just speed!", tok);
+    if (tok !== S.token) return;
+    await lightningRound(await withLoading("Charging up the Lightning Round…", () => getRound("light", fetchLightning)), tok);
+    if (tok !== S.token) return;
+    finalScreen(false);
+  } catch(e) {
+    if (tok !== S.token) return;
+    if (e.gate) { backToStart(); return; }
+    $("stage").innerHTML = `<div class="panel"><div class="bigic">😅</div><h2>Oops!</h2><p>${esc(e.message || "Mr. Paul dropped his question cards.")}</p><div class="reveal moves" style="border:0;background:none"><button class="go" id="retryBtn">↺ Try again</button></div></div>`;
+    $("retryBtn").onclick = () => startGame();
+  }
+}
+async function withLoading(msg, fn){
+  let done = false; const p = fn().then(r => { done = true; return r; });
+  await sleep(50); if (!done) loadingPanel(msg);
+  return p;
+}
+function roundIntro(n, title, ic, text, tok){
+  S.round = n;
+  $("roundTag").textContent = `Round ${n} · ${title}`; $("qCount").textContent = "";
+  $("stage").innerHTML = `<div class="panel"><div class="bigic">${ic}</div><div class="roundtag" style="display:inline-block;margin-top:10px">Round ${n} of 4</div><h2>${esc(title)}</h2><p>${esc(text)}</p><div style="margin-top:14px"><button class="go big" id="goBtn">Let's go!</button></div></div>`;
+  say(`Round ${n}: ${title}! ${text}`, true);
+  scrollTop();
+  return new Promise(r => { $("goBtn").onclick = () => { stopVoice(); r(); }; });
+}
+
+// ---------- category picks for Round 2 ----------
+function pickCategories(tok){
+  const cats = catsFor().map(c => [iconFor(c), c]); const humans = S.players.filter(p => p.human);
+  const need = Math.min(2, cats.length); const chosen = []; const by = []; let busy = false;
+  if (cats.length === 1) return Promise.resolve([cats[0][1]]);
+  return new Promise(resolve => {
+    const paint = () => {
+      const whoIdx = chosen.length;
+      let prompt;
+      if (S.mode === "solo") prompt = whoIdx === 0 ? "Pick your first category" : whoIdx === 1 ? "Now pick a second one" : "Great picks!";
+      else if (S.mode === "duo") prompt = humans[whoIdx] ? `${esc(humans[whoIdx].name)}, pick a category` : "Great picks!";
+      else prompt = "Pick your category. Then the computer picks one.";
+      $("roundTag").textContent = "Round 2 · Your Pick"; $("qCount").textContent = "";
+      $("stage").innerHTML = `<div class="panel"><div class="bigic">🎯</div><h2>Your Pick</h2><p>${prompt}</p><div class="tiles">${cats.map(([e, l]) => {
+        const i = chosen.indexOf(l);
+        return `<button class="tile ${i >= 0 ? "taken" : ""}" data-cat="${esc(l)}" ${i >= 0 ? "disabled" : ""}>${e === "✏️" ? "" : optImg("cat-" + slug(l) + ".jpg", l)}<span class="e">${e}</span><span class="l">${esc(l)}</span>${i >= 0 ? `<span class="by" style="background:${by[i] === "ai" ? "var(--ai)" : by[i] === "p2" ? "var(--p2)" : "var(--p1)"}">${esc(S.players.find(p => p.id === by[i]).name)}</span>` : ""}</button>`;
+      }).join("")}</div>
+      </div>`;
+      $("stage").querySelectorAll(".tile").forEach(t => t.onclick = async () => {
+        if (tok !== S.token || busy || chosen.length >= need || chosen.includes(t.dataset.cat)) return;
+        await choose(t.dataset.cat);
+      });
+      async function choose(cat){
+        busy = true;
+        chosen.push(cat); by.push(S.mode === "duo" ? humans[chosen.length - 1].id : "p1");
+        if (S.mode === "ai") {
+          const left = cats.map(c => c[1]).filter(c => !chosen.includes(c)); if (left.length) { chosen.push(pick(left)); by.push("ai"); } paint();
+          if (chosen[1]) { say(`${FOES[S.foe].name} picks ${chosen[1]}!`, true); await sleep(1600); }
+        } else paint();
+        busy = false;
+        if (chosen.length >= need) { busy = true; await sleep(500); resolve(chosen.slice()); }
+      }
+    };
+    paint(); scrollTop();
+  });
+}
+
+// ---------- one round of clue questions ----------
+async function playClueRound(n, data, tok){
+  const qs = cleanQs(data && data.questions);
+  if (!qs.length) throw new Error("Mr. Paul couldn't find good questions this time. Please try again.");
+  for (let i = 0; i < qs.length; i++) {
+    if (tok !== S.token) return;
+    S.used.push(qs[i].answer);
+    $("qCount").textContent = `Question ${i + 1} of ${qs.length}`;
+    await playQuestion(qs[i], tok);
+  }
+}
+
+// A question: clues appear on a timer. Anyone can buzz; a wrong buzz opens a steal for the other player.
+function playQuestion(q, tok){
+  return new Promise(resolve => {
+    const qt = ++S.qtok; const alive = () => qt === S.qtok && tok === S.token;
+    const icons = [pick(QA_ICONS), iconFor(q.category) === "✏️" && !catsFor().includes(q.category) ? "❓" : iconFor(q.category), pick(QA_ICONS)];
+    const st = { clue:0, locked:false, out:new Set(), done:false, hintShown:null, aiPlan:null };
+    const pts = () => 3 - st.clue;
+    const ai = S.players.find(p => !p.human);
+    const foe = ai ? FOES[S.foe] : null;
+    const lvl = LEVELS[S.level];
+    const aiRight = () => Math.min(.97, foe.right + lvl.adj + st.clue * .08);
+
+    function paint(){
+      const humans = S.players.filter(p => p.human && !st.out.has(p.id));
+      const two = S.mode === "duo";
+      $("stage").innerHTML = `
+        <div class="qcard">
+          <div class="icons"><span>${icons[0]}</span><span>${icons[1]}</span><span>${icons[2]}</span></div>
+          <div class="cat">${esc(q.category)}</div>
+          <div class="cluelab">Clue ${st.clue + 1} · ${pts()} point${pts() === 1 ? "" : "s"}</div>
+          ${st.clue ? `<ul class="older">${q.clues.slice(0, st.clue).map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}
+          <div class="clue" id="clueTxt">${esc(q.clues[st.clue])}</div>
+          <div class="ptchips">${[3,2,1].map((v, i) => `<span class="${i === st.clue ? "on" : i < st.clue ? "gone" : ""}">${v} pt${v > 1 ? "s" : ""}</span>`).join("")}</div>
+          <div class="timer"><i id="tbar"></i></div><div class="timerlab" id="tlab">${st.clue < 2 ? "Next clue in…" : "Last clue! Time left…"}</div>
+        </div>
+        <div class="buzzers ${two ? "two" : ""}" id="buzzers">
+          ${humans.map(p => `<button class="buzz ${p.id}${two ? "" : " solo"}" data-p="${p.id}">🔔 ${two ? esc(p.name) : "Buzz in"}<small>${two ? "or press " + p.key.toUpperCase() : "or press the space bar"}</small></button>`).join("")}
+        </div>
+        <div class="subrow">${S.players.filter(p => p.human).map(p => S.hintsLeft[p.id] > 0 ? `<button class="pill" data-hint="${p.id}">💡 Ask Mr. Paul${two ? " (" + esc(p.name) + ")" : ""}: 1 hint left</button>` : "").join("")}</div>
+        ${st.hintShown ? `<div class="hintbox">💡 <b>Mr. Paul's hint${S.mode === "duo" ? " for " + esc(st.hintShown) : ""}:</b> ${esc(q.hint)}</div>` : ""}
+        ${ai ? `<div class="aibox" id="aiBox"><span class="face">${foe.ic}</span><span id="aiSay">${esc(foe.name)} is thinking…</span></div>` : ""}
+        <div id="ansArea"></div>`;
+      $("stage").querySelectorAll(".buzz").forEach(b => b.onclick = () => buzz(S.players.find(p => p.id === b.dataset.p)));
+      $("stage").querySelectorAll("[data-hint]").forEach(b => b.onclick = () => { if (S.hintsLeft[b.dataset.hint] < 1) return; S.hintsLeft[b.dataset.hint]--; st.hintShown = S.players.find(p => p.id === b.dataset.hint).name; paint(); startClueTimer(true); });
+      if (S.paused) setPaused(true, true);
+    }
+
+    // clue timer: when it runs out, the next clue shows (or time's up after clue 3)
+    let remainFrac = 1;
+    function startClueTimer(resume){
+      const sec = lvl.clueSec;
+      const startFrac = resume ? remainFrac : 1;
+      const total = sec * startFrac;
+      planAI(resume);
+      runTimer(total, (f, s) => {
+        remainFrac = f * startFrac;
+        const bar = $("tbar"); if (bar) bar.style.transform = `scaleX(${remainFrac})`;
+        const lab = $("tlab"); if (lab) lab.textContent = (st.clue < 2 ? "Next clue in " : "Time left: ") + s + "s";
+        if (st.aiPlan && !st.locked && remainFrac <= st.aiPlan) { st.aiPlan = null; aiBuzz(); }
+      }, () => {
+        if (st.locked || st.done) return;
+        if (st.clue < 2) { st.clue++; remainFrac = 1; st.out.clear(); paint(); startClueTimer(false); }
+        else finish(null, "time");
+      });
+    }
+    // the computer decides, once per clue, whether (and when) to buzz
+    function planAI(resume){
+      if (!ai || st.out.has("ai")) { st.aiPlan = null; return; }
+      if (resume && st.aiPlan !== undefined && st.aiPlan !== null) return;
+      if (resume) return;
+      st.aiPlan = Math.random() < foe.buzz[st.clue] ? rnd(.15, .75) : null;
+    }
+    async function aiBuzz(){
+      if (st.locked || st.done || !alive()) return;
+      st.locked = true; clearTimer();
+      const box = $("aiBox"); if (box) box.classList.add("buzzing");
+      const line = pick(foe.lines.buzz); if ($("aiSay")) $("aiSay").textContent = `🔔 ${foe.name}: "${line}"`;
+      $("stage").querySelectorAll(".buzz").forEach(b => b.disabled = true);
+      await sleep(1300); await waitUnpaused();
+      if (!alive()) return;
+      if (Math.random() < aiRight()) {
+        if ($("aiSay")) $("aiSay").textContent = `${foe.name} says: "${q.answer}"`;
+        await sleep(700); finish(ai, "ai");
+      } else {
+        const wrong = pick(q.options.filter(o => o.toLowerCase() !== q.answer.toLowerCase())) || "Hmm…";
+        if ($("aiSay")) $("aiSay").textContent = `${foe.name} says: "${wrong}". ❌ ${pick(foe.lines.miss)}`;
+        st.out.add("ai"); ai.streak = 0;
+        await sleep(900);
+        const you = S.players.find(p => p.human);
+        steal(you, `Steal it for ${pts()} point${pts() === 1 ? "" : "s"}!`);
+      }
+    }
+
+    function buzz(p){
+      if (!alive() || !p || st.locked || st.done || S.paused || st.out.has(p.id)) return;
+      st.locked = true; clearTimer();
+      askAnswer(p, false);
+    }
+    function steal(p, msg){
+      if (!p || st.out.has(p.id)) { finish(null, "miss"); return; }
+      st.locked = true; clearTimer();
+      askAnswer(p, true, msg);
+    }
+    // the player who buzzed types (or picks) an answer
+    function askAnswer(p, isSteal, msg){
+      const kidMC = ageInfo().kid && st.clue >= 1;
+      $("stage").querySelectorAll(".buzz").forEach(b => b.disabled = true);
+      const color = p.id === "p2" ? "var(--p2)" : "var(--p1)";
+      $("ansArea").innerHTML = `<div class="ansbox"><div class="who" style="color:${color}">${isSteal ? "🦹 " : "🔔 "}${esc(p.name === "You" ? (isSteal ? "Your steal!" : "You buzzed in!") : p.name + (isSteal ? ", steal it!" : " buzzed in!"))}</div>
+        ${msg ? `<p style="margin:0 0 8px;color:var(--soft)">${esc(msg)}</p>` : ""}
+        ${kidMC ? `<div class="mc">${q.options.map(o => `<button class="mcb" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div>`
+          : `<p style="margin:0 0 4px;color:var(--soft);font-size:14px">Type your answer. Spelling doesn't have to be perfect.</p><div class="ansrow"><input id="ansIn" autocomplete="off" maxlength="60" aria-label="Your answer"><button class="go" id="ansGo">Answer</button></div>`}
+        <div class="anstime" id="ansTime"></div></div>`;
+      let answered = false;
+      const submit = async guess => {
+        if (answered) return; answered = true; clearTimer();
+        guess = String(guess || "").trim();
+        $("ansArea").querySelectorAll("button,input").forEach(x => x.disabled = true);
+        const ok = guess ? await checkAnswer(q, guess) : false;
+        if (!alive()) return;
+        if (ok) { finish(p, isSteal ? "steal" : "right", guess); return; }
+        st.out.add(p.id); p.streak = 0;
+        toast(guess ? `❌ "${guess}" isn't it.` : "⏰ Time's up!");
+        // who can steal?
+        const others = S.players.filter(x => !st.out.has(x.id));
+        if (S.mode === "solo" || !others.length) { finish(null, "miss", guess); return; }
+        const o = others[0];
+        if (o.human) { await sleep(700); steal(o, `Steal it for ${pts()} point${pts() === 1 ? "" : "s"}!`); }
+        else {
+          if ($("aiSay")) $("aiSay").textContent = `${foe.name} is trying to steal…`;
+          await sleep(1400); await waitUnpaused(); if (!alive()) return;
+          if (Math.random() < foe.steal * (aiRight() + .1)) { if ($("aiSay")) $("aiSay").textContent = `${foe.name} steals it: "${q.answer}"`; await sleep(700); finish(ai, "aisteal"); }
+          else { if ($("aiSay")) $("aiSay").textContent = `${foe.name} passes. Nobody gets it!`; await sleep(900); finish(null, "miss"); }
+        }
+      };
+      if (kidMC) $("ansArea").querySelectorAll(".mcb").forEach(b => b.onclick = () => submit(b.dataset.o));
+      else { const inp = $("ansIn"); inp.focus({ preventScroll:true }); inp.onkeydown = e => { if (e.key === "Enter") submit(inp.value); }; $("ansGo").onclick = () => submit(inp.value); }
+      runTimer(kidMC ? 25 : 20, (f, s) => { const t = $("ansTime"); if (t) t.textContent = `⏱️ ${s} seconds to answer`; }, () => submit(kidMC ? "" : ($("ansIn") || {}).value));
+    }
+
+    // show the answer, the picture and the Wow fact
+    function finish(winner, how, guess){
+      if (st.done) return; st.done = true; clearTimer();
+      const value = pts();
+      if (winner) award(winner, value);
+      streakUpdate(winner);
+      S.recap.push({ round:S.round, answer:q.answer, clues:q.clues, fact:q.fact, who: winner ? winner.name : null, pts: winner ? value : 0 });
+      const youWon = winner && winner.human;
+      let verdict, cls;
+      if (!winner) { verdict = how === "time" ? "⏰ Time's up! Nobody buzzed. The answer was:" : "Nobody got it. The answer was:"; cls = "w"; }
+      else if (winner.human) { verdict = `✅ ${winner.name === "You" ? "You got it" : winner.name + " got it"}${how === "steal" ? " on a steal" : ""}! +${value} point${value === 1 ? "" : "s"}`; cls = "r"; }
+      else { verdict = `${foe.ic} ${foe.name} got it${how === "aisteal" ? " on a steal" : ""}. +${value} point${value === 1 ? "" : "s"}. ${pick(foe.lines.win)}`; cls = "w"; }
+      if (youWon && value === 3) setTimeout(confetti, 200);
+      $("stage").innerHTML = `
+        <div class="qcard" style="padding:14px 18px"><div class="cat">${esc(q.category)}</div><ul class="older" style="margin-top:8px">${q.clues.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>
+        <div class="reveal">
+          <div class="verdict ${cls}">${esc(verdict)}</div>
+          <div class="answer">${esc(q.answer)}</div>
+          <div class="rgrid">
+            ${q.image && q.image.src ? `<div class="pic"><img src="${esc(q.image.src)}" alt="${esc(q.answer)}" onerror="this.parentNode.remove()"><a href="${esc(q.image.link)}" target="_blank" rel="noopener">Picture: Wikipedia</a></div>` : ""}
+            <div class="wow"><div class="wl">✨ Wow...Who Knew?</div>${q.fact}</div>
+          </div>
+          <div class="moves"><button class="go" id="nextBtn">Next ➜</button></div>
+        </div>`;
+      const intro = !winner ? `The answer was ${q.answer}.` : winner.human ? pick(["That's right!", "You got it!", "Yes!", "Nailed it!"]) + ` ${q.answer}.` : `${foe.name} got that one. It's ${q.answer}.`;
+      say(`${esc(intro)} ${q.fact}`);
+      $("nextBtn").onclick = () => { stopVoice(); resolve(); };
+      scrollTop();
+    }
+
+    // keyboard buzzers
+    const onKey = e => {
+      if (st.done || !alive()) { document.removeEventListener("keydown", onKey); return; }
+      if (e.target && /input|textarea/i.test(e.target.tagName)) return;
+      const k = e.key.toLowerCase();
+      const p = S.players.find(x => x.human && (x.key === k || (S.mode !== "duo" && k === " ")));
+      if (p) { e.preventDefault(); buzz(p); }
+    };
+    document.addEventListener("keydown", onKey);
+    paint(); startClueTimer(false); scrollTop();
+  });
+}
+
+// ---------- answer checking: spelling-friendly on the page, Mr. Paul decides the close calls ----------
+const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/&/g, "and").replace(/\b(the|a|an|mr|mrs|ms|dr|saint|st)\b/g, " ").replace(/[^a-z0-9]/g, "");
+function lev(a, b){ const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let prev = Array.from({ length:n + 1 }, (_, i) => i); for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; } return prev[n]; }
+async function checkAnswer(q, guess){
+  const g = norm(guess); if (!g) return false;
+  const all = [q.answer].concat(q.aliases || []).map(norm).filter(Boolean);
+  let best = 0;
+  for (const a of all) {
+    if (g === a) return true;
+    const d = lev(g, a), sim = 1 - d / Math.max(g.length, a.length);
+    if (d <= Math.max(1, Math.floor(a.length * .2)) && a.length >= 4) return true;
+    if (a.length >= 5 && g.includes(a)) return true;
+    best = Math.max(best, sim);
+  }
+  if (best < .3 && g.length < 3) return false;
+  try { const r = await post("/api/trivia", { part:"judge", age:S.age, answer:q.answer, aliases:q.aliases, clues:q.clues, guess }, 9000); return !!r.correct; }
+  catch(e){ return best >= .75; }
+}
+
+// ---------- Mystery Theme guess ----------
+async function themeGuess(data, tok){
+  const answers = S.recap.filter(r => r.round === 3).map(r => r.answer);
+  const humans = S.players.filter(p => p.human); const ai = S.players.find(p => !p.human);
+  const results = [];
+  for (const p of humans) {
+    if (tok !== S.token) return;
+    const guess = await new Promise(resolve => {
+      $("qCount").textContent = "";
+      $("stage").innerHTML = `<div class="panel"><div class="bigic">🕵️</div><h2>What's the secret theme?</h2>
+        <p>The answers were: <b>${answers.map(esc).join(", ")}</b></p>
+        <p>${S.mode === "duo" ? esc(p.name) + ", what connects them? (Other player, no peeking!)" : "What connects them all? Guess right for 3 bonus points."}</p>
+        <div class="themebox"><div class="ansrow"><input id="thIn" maxlength="80" autocomplete="off" aria-label="Your theme guess"><button class="go" id="thGo">Guess</button></div>
+        <div class="subrow"><button class="pill" id="thSkip">I have no idea</button></div></div></div>`;
+      const inp = $("thIn"); inp.focus({ preventScroll:true });
+      inp.onkeydown = e => { if (e.key === "Enter") resolve(inp.value.trim()); };
+      $("thGo").onclick = () => resolve(inp.value.trim()); $("thSkip").onclick = () => resolve("");
+      say("What's the secret theme? Look at all the answers and tell me what connects them.", true);
+    });
+    let ok = false;
+    if (guess) { loadingPanel("Mr. Paul is checking your theme…"); try { ok = !!(await post("/api/trivia", { part:"theme", theme:data.theme, aliases:data.theme_aliases, answers, guess }, 12000)).correct; } catch(e){ ok = norm(guess) === norm(data.theme); } }
+    if (ok) award(p, 3);
+    results.push(`${p.name === "You" ? "You" : esc(p.name)}: ${guess ? `"${esc(guess)}"` : "no guess"} ${ok ? "✅ +3" : "❌"}`);
+  }
+  if (ai) { const ok = Math.random() < FOES[S.foe].theme; if (ok) award(ai, 3); results.push(`${esc(ai.name)}: ${ok ? `"${esc(data.theme)}" ✅ +3` : "no idea ❌"}`); }
+  await new Promise(resolve => {
+    $("stage").innerHTML = `<div class="panel"><div class="bigic">🔓</div><p>The secret theme was</p><h2>${esc(data.theme)}</h2><p>${results.join("<br>")}</p><div style="margin-top:14px"><button class="go" id="thNext">Next ➜</button></div></div>`;
+    say(`The secret theme was ${data.theme}!`, true);
+    $("thNext").onclick = () => { stopVoice(); resolve(); };
+  });
+}
+
+// ---------- Lightning Round: 60 seconds of quick picks ----------
+async function lightningRound(data, tok){
+  let pool = (data && data.questions || []).slice();
+  const humans = S.players.filter(p => p.human); const ai = S.players.find(p => !p.human);
+  const lines = [];
+  for (let h = 0; h < humans.length; h++) {
+    const p = humans[h];
+    if (tok !== S.token) return;
+    if (humans.length > 1) {
+      await new Promise(r => { $("stage").innerHTML = `<div class="panel"><div class="bigic">⚡</div><h2>${esc(p.name)}, you're up!</h2><p>${h ? "Hand the screen over. " : ""}You get 60 seconds. Ready?</p><div style="margin-top:14px"><button class="go big" id="lgo">Start my 60 seconds</button></div></div>`; $("lgo").onclick = r; });
+    }
+    let got = 0, seen = 0, ended = false;
+    const mine = pool.splice(0, Math.ceil(pool.length / (humans.length - h)));
+    await new Promise(resolve => {
+      let idx = 0, left = 60;
+      const show = () => {
+        if (ended) return;
+        if (idx >= mine.length) { end(); return; }
+        const q = mine[idx];
+        $("stage").innerHTML = `<div class="panel"><div class="lgrid"><span class="roundtag">⚡ ${esc(p.name === "You" ? "Lightning" : p.name)}</span><span class="lclock" id="lclock">${left}s</span><span class="bung" style="color:var(--right)">✓ ${got}</span></div>
+          <div class="qcard" style="text-align:center"><div class="lq">${esc(q.q)}</div><div class="mc">${q.options.map((o, i) => `<button class="mcb" data-i="${i}">${esc(o)}</button>`).join("")}</div></div></div>`;
+        $("stage").querySelectorAll(".mcb").forEach(b => b.onclick = async () => {
+          if (ended || S.paused) return;
+          const i = +b.dataset.i; seen++;
+          $("stage").querySelectorAll(".mcb").forEach(x => x.disabled = true);
+          if (i === q.correct) { got++; b.classList.add("right"); } else { b.classList.add("wrong"); $("stage").querySelectorAll(".mcb")[q.correct].classList.add("right"); }
+          await sleep(i === q.correct ? 350 : 900); idx++; show();
+        });
+      };
+      const end = () => { if (ended) return; ended = true; clearTimer(); resolve(); };
+      runTimer(60, (f, s) => { left = s; const c = $("lclock"); if (c) c.textContent = s + "s"; }, end);
+      say("Go!", true); show();
+    });
+    award(p, got);
+    lines.push(`${p.name === "You" ? "You" : esc(p.name)}: ${got} right`);
+  }
+  if (ai) { const f = FOES[S.foe]; const got = Math.round(rnd(f.light[0], f.light[1]) * (S.level === "hard" ? .85 : S.level === "easy" ? 1.1 : 1)); award(ai, got); lines.push(`${esc(ai.name)}: ${got} right`); }
+  await new Promise(resolve => {
+    $("stage").innerHTML = `<div class="panel"><div class="bigic">⚡</div><h2>Lightning results</h2><p>${lines.join("<br>")}</p><div style="margin-top:14px"><button class="go" id="lnext">See final scores ➜</button></div></div>`;
+    $("lnext").onclick = resolve;
+  });
+}
+
+// ---------- final scores, recap, and Ask Mr. Paul ----------
+function finalScreen(early){
+  S.over = true; clearTimer();
+  $("roundTag").textContent = "Final scores"; $("qCount").textContent = "";
+  const sorted = S.players.slice().sort((a, b) => b.score - a.score);
+  let head, sub = "";
+  if (S.mode === "solo") {
+    const p = S.players[0], t = target();
+    const rating = p.score >= Math.round(t * 1.25) ? "🏆 Champ" : p.score >= t ? "🎩 Regular" : "🐣 Rookie";
+    head = `${p.score} points`; sub = `Target: ${t}. ${p.score >= t ? "You beat the target!" : "So close. Try again and beat it!"} Your rating: <b>${rating}</b>`;
+    if (p.score >= t) confetti();
+  } else {
+    const tie = sorted[0].score === sorted[1].score;
+    head = tie ? "It's a tie!" : `${esc(sorted[0].name === "You" ? "You win" : sorted[0].name + " wins")}!`;
+    if (!tie && sorted[0].human) confetti();
+  }
+  const recap = S.recap.map((r, i) => `<details><summary>${i + 1}. ${esc(r.answer)} ${r.who ? `<span style="color:var(--dim);font-weight:400">· ${esc(r.who)} +${r.pts}</span>` : ""}</summary><div class="rf">${r.clues.map(c => "• " + esc(c)).join("<br>")}<br><br>✨ ${r.fact}</div></details>`).join("");
+  $("stage").innerHTML = `<div class="panel final"><div class="bigic">🏁</div><div class="big">${head}</div>${sub ? `<p>${sub}</p>` : ""}${early ? `<p style="font-size:14px">Game ended early.</p>` : ""}
+    ${S.mode !== "solo" ? `<div class="podium">${sorted.map((p, i) => `<div class="pod ${i === 0 && sorted[0].score !== (sorted[1] || {}).score ? "win" : ""}"><div style="font-size:30px">${p.ic}</div><div>${esc(p.name)}</div><div class="pts" style="color:${p.id === "p2" ? "var(--p2)" : p.id === "ai" ? "var(--ai)" : "var(--p1)"}">${p.score}</div></div>`).join("")}</div>` : ""}
+    <div class="subrow" style="margin-top:14px"><button class="go" id="againBtn">↺ Play again</button><button class="pill" id="changeBtn">⚙️ Change settings</button><button class="pill" id="copyBtn">📋 Copy recap</button></div>
+    ${S.recap.length ? `<div class="recap"><h3 style="font:600 20px Fredoka;margin:18px 0 6px">Game recap: every answer and Wow fact</h3>${recap}</div>
+    <div class="askbox"><b>Ask Mr. Paul about any answer</b><p style="margin:4px 0 10px;color:var(--soft);font-size:14.5px">Curious about one of the answers? Pick it and ask a question.</p>
+      <div class="rowa"><select id="askPick" aria-label="Pick an answer">${S.recap.map((r, i) => `<option value="${i}">${esc(r.answer)}</option>`).join("")}</select>
+      <div class="ansrow"><input id="askIn" maxlength="300" autocomplete="off" aria-label="Your question"><button class="go" id="askGo">Ask</button></div></div>
+      <p style="margin:6px 0 0;color:var(--dim);font-size:13px">For example: Why is it called that? How was it discovered?</p>
+      <div id="askOut"></div></div>` : ""}
+  </div>`;
+  say(S.mode === "solo" ? `That's the game! You scored ${S.players[0].score} points.` : `That's the game! ${String(head).replace(/<[^>]+>/g, "")}`, true);
+  $("againBtn").onclick = () => startGame();
+  $("changeBtn").onclick = () => backToStart();
+  $("copyBtn").onclick = () => {
+    const txt = "The Trivia Room recap\n\n" + S.players.map(p => `${p.name}: ${p.score}`).join("\n") + "\n\n" + S.recap.map((r, i) => `${i + 1}. ${r.answer}\n   ${r.clues.join(" / ")}\n   Wow fact: ${String(r.fact).replace(/<[^>]+>/g, "")}`).join("\n\n");
+    try { navigator.clipboard.writeText(txt).then(() => toast("Recap copied."), () => toast("Couldn't copy. Try again.")); } catch(e){ toast("Couldn't copy. Try again."); }
+  };
+  if ($("askGo")) {
+    const ask = async () => {
+      const q = $("askIn").value.trim(); if (!q) { toast("Type a question first."); return; }
+      const r = S.recap[+$("askPick").value];
+      $("askOut").innerHTML = `<div class="askreply"><div class="dots"><i></i><i></i><i></i></div></div>`;
+      try { const j = await post("/api/trivia", { part:"more", age:S.age, answer:r.answer, clues:r.clues, fact:r.fact, ask:q }, 45000); $("askOut").innerHTML = `<div class="askreply">${j.reply}</div>`; }
+      catch(e){ $("askOut").innerHTML = `<div class="askreply">${esc(e.message)}</div>`; }
+    };
+    $("askGo").onclick = ask; $("askIn").onkeydown = e => { if (e.key === "Enter") ask(); };
+  }
+  scrollTop();
+}
+</script>
+<script>
+/* keep the visitor on the tool when it gets shorter (only when embedded in a website page) */
+(function(){
+  if (window.parent === window || !window.IntersectionObserver || !window.ResizeObserver) return;
+  var root = document.querySelector(".wrap"); if (!root) return;
+  var seen = true, lastH = root.offsetHeight, waiting = 0;
+  new IntersectionObserver(function(es){ seen = es[es.length - 1].isIntersecting; }, { threshold: [0] }).observe(root);
+  new ResizeObserver(function(){
+    var h = root.offsetHeight, shrank = h < lastH - 120; lastH = h;
+    if (!shrank) return;
+    clearTimeout(waiting);
+    waiting = setTimeout(function(){ if (!seen) { try { window.parent.postMessage({ lwToolScroll:true, triviaRoomScroll:true }, "*"); } catch(e){} } }, 450);
+  }).observe(root);
+})();
+</script>
+<script>
+/* House rule: no sample text inside input boxes (it gets cut off on phones).
+   Plain prompts are removed; helpful examples move to a small line just above the box. */
+(function(){
+  var DROP=/^(ask anything|pregunta lo que quieras|type your reply|your answer|tu respuesta|your word|first thing|second thing|third thing|type what.?s on your mind|ask the table a question|paste a web address)/i;
+  var css=document.createElement('style');
+  css.textContent='.ph-hint{font-size:13px;line-height:1.35;opacity:.78;margin:4px 0 6px;text-align:left}';
+  document.head.appendChild(css);
+  function fix(el){
+    var t=(el.getAttribute('placeholder')||'').trim();
+    if(!t) return;
+    el.setAttribute('placeholder','');
+    if(DROP.test(t)){ if(el._phHint){ el._phHint.remove(); el._phHint=null; } return; }
+    var h=el._phHint;
+    if(!h || !h.isConnected){
+      h=document.createElement('div'); h.className='ph-hint';
+      var at=el, p=el.parentNode;
+      if(p && p.children.length>1){ var d=getComputedStyle(p).display; if(/flex|grid/.test(d)) at=p; }
+      at.parentNode.insertBefore(h,at); el._phHint=h;
+    }
+    h.textContent=t;
+  }
+  function scan(root){ if(root.querySelectorAll) root.querySelectorAll('input[placeholder],textarea[placeholder]').forEach(fix); }
+  new MutationObserver(function(ms){ ms.forEach(function(m){
+    if(m.type==='attributes') fix(m.target);
+    else m.addedNodes.forEach(function(n){ if(n.nodeType===1){ if(n.matches && n.matches('input[placeholder],textarea[placeholder]')) fix(n); scan(n); } });
+  }); }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['placeholder']});
+  scan(document);
+})();
+</script>
+</body>
+</html>
