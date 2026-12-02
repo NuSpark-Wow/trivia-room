@@ -573,8 +573,34 @@ $("startBtn").onclick = () => {
   if (!S.mode) { toast("Pick how you want to play."); $("s2").scrollIntoView({ behavior:"smooth", block:"center" }); return; }
   if (!(S.topics || []).length && !(S.own && S.ownOn) && !(S.mode === "duo" && S.own2 && S.own2On)) { toast("Pick at least one topic."); $("s4").scrollIntoView({ behavior:"smooth", block:"center" }); return; }
   for (const id of ["ownIn", "ownIn2"]) if ($(id) && $(id).value.trim()) { toast("Tap \"Add it\" to use the own topic, or clear the box."); $(id).focus(); return; }
+  if (S.mode === "solo" && S.soloStyle === "target") { confirmTarget(); return; }
   blessVoice(); startGame();
 };
+
+// Before a Beat the Target game: explain it simply (in words that fit the age group) and let the player switch to Just for Fun
+function confirmTarget(){
+  const t = target(), kid = S.age === "junior";
+  const what = kid
+    ? `In <b>Beat the Target</b>, the clues change all by themselves after a few seconds, so guess fast! The first clue is worth 3 points, the next is 2, and the last is 1. Try to get <b>${t} points</b> by the end.`
+    : S.age === "teen"
+      ? `In <b>Beat the Target</b>, clues change on their own every few seconds. Answer early for more points: 3 on the first clue, 2 on the second, 1 on the third. You're trying to reach <b>${t} points</b> by the end of the game.`
+      : `In <b>Beat the Target</b>, a timer moves you to the next, easier clue every few seconds. Answer early for more points (3, then 2, then 1), plus a few bonus points along the way. Your goal is <b>${t} points</b>. Beat it to earn a rating: Rookie, Regular or Champ.`;
+  if ($("tgtConfirm")) $("tgtConfirm").remove();
+  const box = document.createElement("div");
+  box.id = "tgtConfirm";
+  box.setAttribute("style", "display:flex;justify-content:center;margin:12px 0 4px");
+  box.innerHTML = `<div class="panel" style="max-width:520px;width:100%;border:3px solid var(--gold)"><div class="bigic">🎯</div><h2 style="font-size:28px">Ready to beat the target?</h2>
+    <p style="text-align:left">${what}</p>
+    <p style="text-align:left">Just want to relax? <b>Just for Fun</b> has no clock and no points. You show the next clue whenever you're ready.</p>
+    <div class="subrow" style="margin-top:14px"><button class="go" id="tgtYes">🎯 Yes, beat the target!</button><button class="go" id="tgtFun" style="background:var(--teal);box-shadow:0 4px 0 #0f766e;color:#063b31">🎈 Play just for fun</button></div>
+    <p style="margin-top:10px"><button class="pill" id="tgtBack">Go back</button></p></div>`;
+  document.querySelector(".startbar").after(box);
+  try { box.scrollIntoView({ behavior:"smooth", block:"center" }); } catch(e){}
+  const close = () => box.remove();
+  $("tgtYes").onclick = () => { close(); blessVoice(); startGame(); };
+  $("tgtFun").onclick = () => { close(); S.soloStyle = "fun"; paintSetup(); blessVoice(); startGame(); };
+  $("tgtBack").onclick = close;
+}
 
 // ---------- Mr. Paul's voice (reads round intros, answers and Wow facts; clues stay silent so buzzing is fair) ----------
 let muted = false, voiceEl = new Audio(), sayTok = 0;
