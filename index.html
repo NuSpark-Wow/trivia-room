@@ -44,7 +44,7 @@
     var title = reason === "budget" ? "You've reached this month's limit" : reason === "preview" ? "This is a members feature" : "You've used your tries";
     var text = reason === "budget"
       ? "Your membership has hit its monthly usage limit. It resets at the start of next month. Questions? Contact us at nusparklearnwow.com/support."
-      : "Join LearnWow to unlock all 40+ experiences. 7-day trial, then $29.99/month. Cancel anytime.";
+      : "Join LearnWow to unlock all 50+ experiences. 7-day trial, then $29.99/month. Cancel anytime.";
     var box = document.createElement("div");
     box.setAttribute("style", "position:fixed;inset:0;z-index:2147483647;background:rgba(10,25,60,.72);display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif");
     var btn = "display:inline-block;margin:6px;padding:14px 28px;border-radius:40px;font-weight:800;font-size:17px;text-decoration:none;";
@@ -77,7 +77,7 @@
       nudged = true;
       var n = document.createElement("div");
       n.setAttribute("style", "position:fixed;left:12px;bottom:58px;z-index:2147483646;max-width:300px;background:#fff;color:#123166;border-radius:14px;padding:12px 14px;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.3);border-top:4px solid #F2B33D");
-      n.innerHTML = '<b>One try left!</b><br>Members get every one of the 40+ experiences, with no limits. Start with a 7-day trial and cancel anytime.<div style="margin-top:8px"><a target="_top" href="' + JOIN + '" style="background:#F2B33D;color:#123166;font-weight:800;padding:7px 14px;border-radius:999px;text-decoration:none">See membership</a> <button type="button" style="background:none;border:0;color:#123166;text-decoration:underline;cursor:pointer;font-size:13px">Got it</button></div>';
+      n.innerHTML = '<b>One try left!</b><br>Members get every one of the 50+ experiences, with no limits. Start with a 7-day trial and cancel anytime.<div style="margin-top:8px"><a target="_top" href="' + JOIN + '" style="background:#F2B33D;color:#123166;font-weight:800;padding:7px 14px;border-radius:999px;text-decoration:none">See membership</a> <button type="button" style="background:none;border:0;color:#123166;text-decoration:underline;cursor:pointer;font-size:13px">Got it</button></div>';
       n.querySelector("button").onclick = function () { n.remove(); };
       (document.body || document.documentElement).appendChild(n);
       setTimeout(function () { if (n.parentNode) n.remove(); }, 15000);
@@ -292,6 +292,18 @@ b{font-weight:700;color:var(--gold2)}
 .askbox .rowa{display:grid;grid-template-columns:1fr;gap:8px}
 .askreply{margin-top:10px;line-height:1.6;background:rgba(0,0,0,.2);border-radius:12px;padding:12px}
 .loading{display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--soft);padding:30px 8px;text-align:center}
+/* moving hourglass (Learn...Wow! waiting indicator) */
+.hg{display:inline-block;width:34px;height:48px;position:relative;animation:hgflip 2.4s ease-in-out infinite;flex:none}
+.hg:before,.hg:after{content:"";position:absolute;left:0;width:34px;height:22px;border:3px solid var(--gold);box-sizing:border-box}
+.hg:before{top:0;border-radius:4px 4px 50% 50%/4px 4px 100% 100%;background:linear-gradient(#2ee6c5,#2ee6c5) center bottom/100% 0 no-repeat;animation:hgdrain 2.4s linear infinite}
+.hg:after{bottom:0;border-radius:50% 50% 4px 4px/100% 100% 4px 4px;background:linear-gradient(#2ee6c5,#2ee6c5) center bottom/100% 0 no-repeat;animation:hgfill 2.4s linear infinite}
+.loading.small .hg{transform:scale(.75);animation-name:hgflipsm}
+.hg-sm{transform:scale(.5);margin:-12px -8px;animation-name:hgflipxs}
+@keyframes hgdrain{0%{background-size:100% 70%}80%,100%{background-size:100% 0}}
+@keyframes hgfill{0%{background-size:100% 0}80%,100%{background-size:100% 70%}}
+@keyframes hgflip{0%,80%{transform:rotate(0)}100%{transform:rotate(180deg)}}
+@keyframes hgflipsm{0%,80%{transform:scale(.75) rotate(0)}100%{transform:scale(.75) rotate(180deg)}}
+@keyframes hgflipxs{0%,80%{transform:scale(.5) rotate(0)}100%{transform:scale(.5) rotate(180deg)}}
 .dots{display:inline-flex;gap:6px}.dots i{width:11px;height:11px;border-radius:50%;background:var(--gold);animation:dot 1s infinite}
 .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 @keyframes dot{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-5px)}}
@@ -709,7 +721,7 @@ const TIPS = [
   "The <b>Lightning Round</b> is 60 seconds of quick picks. No clues, just speed."
 ];
 function loadingPanel(msg){
-  $("stage").innerHTML = `<div class="panel"><div class="loading"><div class="dots"><i></i><i></i><i></i></div><div>${esc(msg)}</div><div class="tip">💡 ${pick(TIPS)}</div></div></div>`;
+  $("stage").innerHTML = `<div class="panel"><div class="loading"><span class="hg" aria-hidden="true"></span><div>${esc(msg)}</div><div class="tip">💡 ${pick(TIPS)}</div></div></div>`;
 }
 async function getRound(key, maker){
   for (let tries = 0; tries < 2; tries++) {
@@ -1142,7 +1154,7 @@ function finalScreen(early){
     const ask = async () => {
       const q = $("askIn").value.trim(); if (!q) { toast("Type a question first."); return; }
       const r = S.recap[+$("askPick").value];
-      $("askOut").innerHTML = `<div class="askreply"><div class="dots"><i></i><i></i><i></i></div></div>`;
+      $("askOut").innerHTML = `<div class="askreply"><span class="hg hg-sm" aria-hidden="true"></span></div>`;
       try { const j = await post("/api/trivia", { part:"more", age:S.age, answer:r.answer, clues:r.clues, fact:r.fact, ask:q }, 45000); $("askOut").innerHTML = `<div class="askreply">${j.reply}</div>`; }
       catch(e){ $("askOut").innerHTML = `<div class="askreply">${esc(e.message)}</div>`; }
     };
